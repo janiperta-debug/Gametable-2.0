@@ -15,7 +15,7 @@ import {
 } from "@/app/actions/campaign-import"
 import { processCampaignImportBatch, analyzeCampaignImportBatch, getCampaignImportItems } from "@/app/actions/campaign-pdf-extraction"
 import { recognizeCampaignImages } from "@/app/actions/campaign-image-recognition"
-import { approveCampaignImportItems } from "@/app/actions/campaign-world"
+import { approveCampaignImportItems, updateCampaignImportItem } from "@/app/actions/campaign-world"
 
 const MAX_FILES = 10
 const MAX_FILE_SIZE = 25 * 1024 * 1024
@@ -92,6 +92,8 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
   const [reviewItems, setReviewItems] = useState<CampaignImportItem[]>([])
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([])
   const [itemsLoading, setItemsLoading] = useState(false)
+  const [editingItemId, setEditingItemId] = useState<string | null>(null)
+  const [editDraft, setEditDraft] = useState({ name: "", entityType: "other", description: "", detailsJson: "{}", quote: "", relationshipsJson: "[]" })
   const [campaignTitle, setCampaignTitle] = useState("")
   const [campaignDescription, setCampaignDescription] = useState("")
 
@@ -251,6 +253,58 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
       setError(loadError instanceof Error ? loadError.message : "Ehdotusten lataaminen epäonnistui.")
     } finally {
       setItemsLoading(false)
+    }
+  }
+
+
+  const handleStartEditing = (item: CampaignImportItem) => {
+    setEditingItemId(item.id)
+    setEditDraft({
+      name: item.name,
+      entityType: item.entityType,
+      description: item.description,
+      detailsJson: JSON.stringify(item.details, null, 2),
+      quote: item.quote,
+      relationshipsJson: JSON.stringify(item.relationships, null, 2),
+    })
+  }
+
+  const handleSaveEdit = async (batchId: string, itemId: string) => {
+    if (busy) return
+    setBusy(true)
+    setError("")
+    try {
+      let details: Record<string, unknown>
+      let relationships: Array<{ targetName: string; relationshipType: string; description: string }>
+      try {
+        details = JSON.parse(editDraft.detailsJson)
+        if (!details || typeof details !== "object" || Array.isArray(details)) throw new Error()
+      } catch {
+        throw new Error("Lisätietojen pitää olla kelvollista JSON-muotoista objektia.")
+      }
+      try {
+        relationships = JSON.parse(editDraft.relationshipsJson)
+        if (!Array.isArray(relationships)) throw new Error()
+      } catch {
+        throw new Error("Suhteiden pitää olla kelvollinen JSON-muotoinen lista.")
+      }
+      const result = await updateCampaignImportItem(batchId, itemId, {
+        name: editDraft.name,
+        entityType: editDraft.entityType,
+        description: editDraft.description,
+        details,
+        quote: editDraft.quote,
+        relationships,
+      })
+      if (!result.success) throw new Error(result.error)
+      const refreshed = await getCampaignImportItems(batchId)
+      if (refreshed.success) setReviewItems(refreshed.items as CampaignImportItem[])
+      setEditingItemId(null)
+      setExtractionSummary("Ehdotuksen muutokset tallennettiin. Voit nyt hyväksyä korjatun version.")
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Ehdotuksen tallentaminen epäonnistui.")
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -449,7 +503,22 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                                 {item.status === "imported" && <Badge variant="outline" className="border-green-600/30 text-green-500">Kampanjassa</Badge>}
                               </summary>
                               <div className="mt-3 space-y-3 text-sm">
-                                {item.description && <p className="whitespace-pre-wrap">{item.description}</p>}
+                                {item.status !== "imported" && editingItemId !== item.id && (
+                                  <ArchiveCardButton onClick={() => handleStartEditing(item)}>Muokkaa ehdotusta</ArchiveCardButton>
+                                )}
+                                {editingItemId === item.id ? (
+                                  <div className="space-y-3 rounded-md border border-accent-gold/30 bg-black/50 p-3">
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Nimi</span><input value={editDraft.name} onChange={(event) => setEditDraft((draft) => ({ ...draft, name: event.target.value }))} maxLength={180} className="w-full rounded-md border border-accent-gold/30 bg-black/60 px-3 py-2 text-foreground" /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Kohteen tyyppi</span><select value={editDraft.entityType} onChange={(event) => setEditDraft((draft) => ({ ...draft, entityType: event.target.value }))} className="w-full rounded-md border border-accent-gold/30 bg-black/60 px-3 py-2 text-foreground">{Object.entries(ENTITY_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Kuvaus</span><textarea value={editDraft.description} onChange={(event) => setEditDraft((draft) => ({ ...draft, description: event.target.value }))} rows={4} maxLength={10000} className="w-full rounded-md border border-accent-gold/30 bg-black/60 px-3 py-2 text-foreground" /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Lisätiedot (JSON)</span><textarea value={editDraft.detailsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, detailsJson: event.target.value }))} rows={5} className="w-full rounded-md border border-accent-gold/30 bg-black/60 px-3 py-2 font-mono text-xs text-foreground" /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Lähteestä tunnistettu tekstikatkelma</span><textarea value={editDraft.quote} onChange={(event) => setEditDraft((draft) => ({ ...draft, quote: event.target.value }))} rows={2} maxLength={3000} className="w-full rounded-md border border-accent-gold/30 bg-black/60 px-3 py-2 text-foreground" /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Ehdotetut suhteet (JSON-lista)</span><textarea value={editDraft.relationshipsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, relationshipsJson: event.target.value }))} rows={5} className="w-full rounded-md border border-accent-gold/30 bg-black/60 px-3 py-2 font-mono text-xs text-foreground" /></label>
+                                    <div className="flex flex-wrap gap-2"><ArchiveCardButton active disabled={busy} onClick={() => handleSaveEdit(batch.id, item.id)}>{busy ? "Tallennetaan…" : "Tallenna muutokset"}</ArchiveCardButton><ArchiveCardButton disabled={busy} onClick={() => setEditingItemId(null)}>Peruuta muokkaus</ArchiveCardButton></div>
+                                  </div>
+                                ) : (
+                                  <>
+                                    {item.description && <p className="whitespace-pre-wrap">{item.description}</p>}
                                 {Object.keys(item.details).length > 0 && (
                                   <div className="space-y-1 rounded border border-[var(--archive-gold,#d9b65c)]/25 bg-black/45 p-2 text-[var(--archive-gold,#d9b65c)]">
                                     <div className="text-xs font-medium text-accent-gold">Lisätiedot</div>
@@ -478,6 +547,8 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                                       <p key={index} className="text-xs">{relationship.targetName} · {relationship.relationshipType}{relationship.description ? ` — ${relationship.description}` : ""}</p>
                                     ))}
                                   </div>
+                                )}
+                                  </>
                                 )}
                               </div>
                             </details>
