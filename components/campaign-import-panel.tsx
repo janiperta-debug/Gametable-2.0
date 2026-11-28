@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArchiveCard, ArchiveCardButton, ArchiveCardContent, ArchiveCardHeader, ArchiveCardTitle, ArchiveFrame } from "@/components/archive-frame"
+import { ArchiveCard, ArchiveCardButton, ArchiveCardContent, ArchiveCardHeader, ArchiveCardTitle } from "@/components/archive-frame"
 import { ArchiveDivider } from "@/components/archive-divider"
 import { FileText, Image as ImageIcon, Loader2, Upload, X } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
@@ -509,10 +509,10 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                                 {editingItemId === item.id ? (
                                   <div className="space-y-3 p-3">
                                     <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Nimi</span><input value={editDraft.name} onChange={(event) => setEditDraft((draft) => ({ ...draft, name: event.target.value }))} maxLength={180} className="w-full rounded-md px-3 py-2" /></label>
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Kohteen tyyppi</span><select value={editDraft.entityType} onChange={(event) => setEditDraft((draft) => ({ ...draft, entityType: event.target.value }))} className={`w-full rounded-md px-3 py-2 ${archiveField} !text-[var(--archive-gold,#d9b65c)]`}>{Object.entries(ENTITY_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Kohteen tyyppi</span><select value={editDraft.entityType} onChange={(event) => setEditDraft((draft) => ({ ...draft, entityType: event.target.value }))} className="w-full rounded-md px-3 py-2">{Object.entries(ENTITY_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                                     <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Kuvaus</span><textarea value={editDraft.description} onChange={(event) => setEditDraft((draft) => ({ ...draft, description: event.target.value }))} rows={4} maxLength={10000} className="w-full rounded-md px-3 py-2" /></label>
                                     <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Lisätiedot (JSON)</span><textarea value={editDraft.detailsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, detailsJson: event.target.value }))} rows={5} className="w-full rounded-md px-3 py-2 font-mono text-xs" /></label>
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Lähteestä tunnistettu tekstikatkelma</span><textarea value={editDraft.quote} onChange={(event) => setEditDraft((draft) => ({ ...draft, quote: event.target.value }))} rows={2} maxLength={3000} className="w-full rounded-md border border-accent-gold/30 bg-black/60 px-3 py-2 text-foreground" /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Lähteestä tunnistettu tekstikatkelma</span><textarea value={editDraft.quote} onChange={(event) => setEditDraft((draft) => ({ ...draft, quote: event.target.value }))} rows={2} maxLength={3000} className="w-full rounded-md px-3 py-2" /></label>
                                     <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Ehdotetut suhteet (JSON-lista)</span><textarea value={editDraft.relationshipsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, relationshipsJson: event.target.value }))} rows={5} className="w-full rounded-md px-3 py-2 font-mono text-xs" /></label>
                                     <div className="flex flex-wrap gap-2"><ArchiveCardButton active disabled={busy} onClick={() => handleSaveEdit(batch.id, item.id)}>{busy ? "Tallennetaan…" : "Tallenna muutokset"}</ArchiveCardButton><ArchiveCardButton disabled={busy} onClick={() => setEditingItemId(null)}>Peruuta muokkaus</ArchiveCardButton></div>
                                   </div>
@@ -572,7 +572,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
             <p className="text-sm text-muted-foreground">Kun olet tuonut haluamasi kohteet kampanjan tietopankkiin, viimeistele tämä valmistelu oikeaksi kampanjatapahtumaksi.</p>
             <label className="block space-y-1 text-sm">
               <span className="text-accent-gold">Kampanjan nimi</span>
-              <input value={campaignTitle} onChange={(event) => setCampaignTitle(event.target.value)} maxLength={120} placeholder="Esim. Varjot sumusuolla" className="w-full rounded-md border border-accent-gold/25 bg-background px-3 py-2 text-foreground" />
+              <input value={campaignTitle} onChange={(event) => setCampaignTitle(event.target.value)} maxLength={120} placeholder="Esim. Varjot sumusuolla" className="w-full rounded-md px-3 py-2" />
             </label>
             <label className="block space-y-1 text-sm">
               <span className="text-accent-gold">Kuvaus (valinnainen)</span>
