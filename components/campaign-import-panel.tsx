@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArchiveCard, ArchiveCardButton, ArchiveCardContent, ArchiveCardHeader, ArchiveCardTitle, archiveField } from "@/components/archive-frame"
-import { Badge } from "@/components/ui/badge"
+import { ArchiveCard, ArchiveCardButton, ArchiveCardContent, ArchiveCardHeader, ArchiveCardTitle, ArchiveFrame } from "@/components/archive-frame"
+import { ArchiveDivider } from "@/components/archive-divider"
 import { FileText, Image as ImageIcon, Loader2, Upload, X } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import {
@@ -371,7 +371,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
           Kartanon henkilökunta kokoaa aineistosta tarkistettavat ehdotukset. Mitään ei lisätä kampanjaan ilman hyväksyntääsi.
         </p>
 
-        <div className="space-y-3 rounded-md border border-accent-gold/20 bg-background/20 p-3">
+        <ArchiveCard corners={false}><ArchiveCardContent className="space-y-3 pt-4">
           <label className="block text-sm font-medium text-accent-gold" htmlFor={`campaign-import-files-${eventId}`}>
             Lähdetiedostot
           </label>
@@ -404,11 +404,11 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
           <ArchiveCardButton onClick={handleUpload} active fullWidth disabled={!files.length || busy} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}>
             {busy ? processingLabel : `Lisää ${files.length || ""} lähdettä tuontierään`}
           </ArchiveCardButton>
-        </div>
+        </ArchiveCardContent></ArchiveCard>
 
-        {extractionSummary && <p className="rounded-md border border-accent-gold/20 bg-background/30 p-3 text-sm text-accent-gold">{extractionSummary}</p>}
+        {extractionSummary && <ArchiveCard corners={false}><ArchiveCardContent className="py-3 text-sm"><ArchiveCardTitle>{extractionSummary}</ArchiveCardTitle></ArchiveCardContent></ArchiveCard>}
 
-        {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+        {error && <ArchiveCard corners={false}><ArchiveCardContent className="py-3 text-sm"><p role="alert">{error}</p></ArchiveCardContent></ArchiveCard>}
 
         <div className="space-y-3">
           <div className="text-sm font-medium">Aiemmat tuontierät</div>
@@ -419,14 +419,14 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
           ) : (
             <div className="space-y-2">
               {batches.map((batch) => (
-                <div key={batch.id} className="flex flex-col gap-2 rounded-md border border-accent-gold/15 p-3 sm:flex-row sm:items-center">
+                <ArchiveCard key={batch.id} corners={false}><ArchiveCardContent className="flex flex-col gap-3 pt-3 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium">{new Date(batch.created_at).toLocaleString("fi-FI")}</span>
-                      <Badge variant="outline" className="border-accent-gold/30 text-accent-gold">{STATUS_LABELS[batch.status] ?? batch.status}</Badge>
+                      <ArchiveCardTitle className="text-xs">{STATUS_LABELS[batch.status] ?? batch.status}</ArchiveCardTitle>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">{batch.source_count} lähdettä · {batch.item_count} poimittua kohdetta</p>
-                    {batch.error_message && <p className="mt-1 text-xs text-destructive">{batch.error_message}</p>}
+                    <p className="mt-1 text-xs">{batch.source_count} lähdettä · {batch.item_count} poimittua kohdetta</p>
+                    {batch.error_message && <p className="mt-1 text-xs">{batch.error_message}</p>}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {["uploaded", "failed"].includes(batch.status) && batch.source_count > 0 && (
@@ -453,13 +453,13 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                     {["uploaded", "review", "failed"].includes(batch.status) && (
                       <ArchiveCardButton disabled={busy} onClick={() => handleCancel(batch.id)}>Peruuta erä</ArchiveCardButton>
                     )}
-                  </div>
+                  </ArchiveCardContent>
 
                   {expandedItemsBatchId === batch.id && (
                     <ArchiveCard className="mt-3 w-full" scrim>
                       <ArchiveCardHeader className="flex flex-wrap items-center justify-between gap-2">
                         <ArchiveCardTitle>Tunnistetut ehdotukset</ArchiveCardTitle>
-                        <Badge variant="outline" className="border-accent-gold/40 bg-black/50 text-[var(--archive-gold,#d9b65c)]">{reviewItems.length} ehdotusta</Badge>
+                        <ArchiveCardTitle className="text-xs">{reviewItems.length} ehdotusta</ArchiveCardTitle>
                       </ArchiveCardHeader>
                       <ArchiveCardContent className="space-y-3">
                       <ArchiveCardButton
@@ -487,7 +487,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                       ) : (
                         <div className="space-y-2">
                           {reviewItems.map((item) => (
-                            <details key={item.id} className="rounded-lg border border-[var(--archive-gold,#d9b65c)]/35 bg-black/55 p-3 text-[var(--archive-gold,#d9b65c)] shadow-[inset_0_1px_8px_rgba(0,0,0,0.65)]">
+                            <details key={item.id} className="p-3">
                               <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2">
                                 <input
                                   type="checkbox"
@@ -499,28 +499,28 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                                   onClick={(event) => event.stopPropagation()}
                                 />
                                 <span className="min-w-0 flex-1 text-sm font-medium">{item.name}</span>
-                                <Badge variant="outline" className="border-accent-gold/25 text-accent-gold">{ENTITY_TYPE_LABELS[item.entityType] ?? item.entityType}</Badge>
-                                {item.status === "imported" && <Badge variant="outline" className="border-green-600/30 text-green-500">Kampanjassa</Badge>}
+                                <ArchiveCardTitle className="text-xs">{ENTITY_TYPE_LABELS[item.entityType] ?? item.entityType}</ArchiveCardTitle>
+                                {item.status === "imported" && <ArchiveCardTitle className="text-xs">Kampanjassa</ArchiveCardTitle>}
                               </summary>
                               <div className="mt-3 space-y-3 text-sm text-[var(--archive-gold,#d9b65c)]">
                                 {item.status !== "imported" && editingItemId !== item.id && (
                                   <ArchiveCardButton onClick={() => handleStartEditing(item)}>Muokkaa ehdotusta</ArchiveCardButton>
                                 )}
                                 {editingItemId === item.id ? (
-                                  <div className="space-y-3 rounded-md border border-accent-gold/30 bg-black/50 p-3">
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Nimi</span><input value={editDraft.name} onChange={(event) => setEditDraft((draft) => ({ ...draft, name: event.target.value }))} maxLength={180} className={`w-full rounded-md px-3 py-2 ${archiveField} !text-[var(--archive-gold,#d9b65c)]`} /></label>
+                                  <div className="space-y-3 p-3">
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Nimi</span><input value={editDraft.name} onChange={(event) => setEditDraft((draft) => ({ ...draft, name: event.target.value }))} maxLength={180} className="w-full rounded-md px-3 py-2" /></label>
                                     <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Kohteen tyyppi</span><select value={editDraft.entityType} onChange={(event) => setEditDraft((draft) => ({ ...draft, entityType: event.target.value }))} className={`w-full rounded-md px-3 py-2 ${archiveField} !text-[var(--archive-gold,#d9b65c)]`}>{Object.entries(ENTITY_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Kuvaus</span><textarea value={editDraft.description} onChange={(event) => setEditDraft((draft) => ({ ...draft, description: event.target.value }))} rows={4} maxLength={10000} className="w-full rounded-md border border-accent-gold/30 bg-black/60 px-3 py-2 text-foreground" /></label>
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Lisätiedot (JSON)</span><textarea value={editDraft.detailsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, detailsJson: event.target.value }))} rows={5} className={`w-full rounded-md px-3 py-2 font-mono text-xs ${archiveField} !text-[var(--archive-gold,#d9b65c)]`} /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Kuvaus</span><textarea value={editDraft.description} onChange={(event) => setEditDraft((draft) => ({ ...draft, description: event.target.value }))} rows={4} maxLength={10000} className="w-full rounded-md px-3 py-2" /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Lisätiedot (JSON)</span><textarea value={editDraft.detailsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, detailsJson: event.target.value }))} rows={5} className="w-full rounded-md px-3 py-2 font-mono text-xs" /></label>
                                     <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Lähteestä tunnistettu tekstikatkelma</span><textarea value={editDraft.quote} onChange={(event) => setEditDraft((draft) => ({ ...draft, quote: event.target.value }))} rows={2} maxLength={3000} className="w-full rounded-md border border-accent-gold/30 bg-black/60 px-3 py-2 text-foreground" /></label>
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Ehdotetut suhteet (JSON-lista)</span><textarea value={editDraft.relationshipsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, relationshipsJson: event.target.value }))} rows={5} className="w-full rounded-md border border-accent-gold/30 bg-black/60 px-3 py-2 font-mono text-xs text-foreground" /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Ehdotetut suhteet (JSON-lista)</span><textarea value={editDraft.relationshipsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, relationshipsJson: event.target.value }))} rows={5} className="w-full rounded-md px-3 py-2 font-mono text-xs" /></label>
                                     <div className="flex flex-wrap gap-2"><ArchiveCardButton active disabled={busy} onClick={() => handleSaveEdit(batch.id, item.id)}>{busy ? "Tallennetaan…" : "Tallenna muutokset"}</ArchiveCardButton><ArchiveCardButton disabled={busy} onClick={() => setEditingItemId(null)}>Peruuta muokkaus</ArchiveCardButton></div>
                                   </div>
                                 ) : (
                                   <>
                                     {item.description && <p className="whitespace-pre-wrap">{item.description}</p>}
                                 {Object.keys(item.details).length > 0 && (
-                                  <div className="space-y-1 rounded border border-[var(--archive-gold,#d9b65c)]/25 bg-black/45 p-2 text-[var(--archive-gold,#d9b65c)]">
+                                  <ArchiveCard corners={false}><ArchiveCardContent className="space-y-1 pt-3">
                                     <div className="text-xs font-medium text-accent-gold">Lisätiedot</div>
                                     {Object.entries(item.details).map(([key, value]) => (
                                       <div key={key} className="break-words text-xs">
@@ -528,14 +528,15 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                                         {typeof value === "string" ? value : JSON.stringify(value)}
                                       </div>
                                     ))}
-                                  </div>
+                                  </ArchiveCardContent></ArchiveCard>
                                 )}
-                                <div className="rounded border border-[var(--archive-gold,#d9b65c)]/25 bg-black/45 p-2 text-[var(--archive-gold,#d9b65c)]">
+                                <ArchiveCard corners={false}><ArchiveCardContent className="pt-3">
                                   <div className="text-xs font-medium text-accent-gold">Lähde</div>
                                   <p className="mt-1 text-xs">{item.sourceName}{item.page ? ` · sivu ${item.page}` : ""}</p>
                                   {item.quote && <blockquote className="mt-2 border-l-2 border-accent-gold/60 pl-2 text-xs italic text-[var(--archive-gold,#d9b65c)]/85">”{item.quote}”</blockquote>}
-                                </div>
-                                <div className="flex flex-wrap gap-3 text-xs text-[var(--archive-gold,#d9b65c)]/75">
+                                </ArchiveCardContent></ArchiveCard>
+                                <ArchiveDivider />
+                                <div className="flex flex-wrap gap-3 text-xs">
                                   {item.confidence !== null && <span>Varmuusarvio: {Math.round(item.confidence * 100)} %</span>}
                                   <span>Tila: {item.status === "needs_review" ? "Odottaa tarkistusta" : item.status}</span>
                                 </div>
@@ -566,7 +567,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
         </div>
 
         {finalizeOnComplete && (
-          <div className="space-y-3 rounded-md border border-accent-gold/25 bg-background/30 p-3">
+          <ArchiveCard corners={false}><ArchiveCardContent className="space-y-3 pt-3">
             <div className="text-sm font-medium text-accent-gold">Muodosta kampanjatapahtuma</div>
             <p className="text-sm text-muted-foreground">Kun olet tuonut haluamasi kohteet kampanjan tietopankkiin, viimeistele tämä valmistelu oikeaksi kampanjatapahtumaksi.</p>
             <label className="block space-y-1 text-sm">
@@ -580,7 +581,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
             <ArchiveCardButton active fullWidth disabled={busy || campaignTitle.trim().length < 3} onClick={handleFinalizeCampaign} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : undefined}>
               {busy ? "Viimeistellään kampanjaa…" : "Luo kampanjatapahtuma"}
             </ArchiveCardButton>
-          </div>
+          </ArchiveCardContent></ArchiveCard>
         )}
     </div>
   )
