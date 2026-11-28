@@ -294,3 +294,79 @@ export async function getCampaignWorldEntities(eventId: string) {
 
   return { success: true as const, entities: entities ?? [], relationships: relationships ?? [], participants, isGM }
 }
+
+
+const CAMPAIGN_IMPORT_ENTITY_TYPES = new Set([
+  "character", "person", "location", "faction", "quest", "item",
+  "creature", "history", "rule", "other",
+])
+
+type CampaignImportItemUpdate = {
+  name: string
+  entityType: string
+  description: string
+  details: Record<string, unknown>
+  quote: string
+  relationships: Array<{ targetName: string; relationshipType: string; description: string }>
+}
+
+export async function updateCampaignImportItem(batchId: string, itemId: string, input: CampaignImportItemUpdate) {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+  if (!uuid.test(batchId) || !uuid.test(itemId)) {
+    return { success: false as const, error: "Virheellinen tuontierän tai ehdotuksen tunniste." }
+  }
+  if (!input || typeof input !== "object" || typeof input.name !== "string" ||
+      typeof input.entityType !== "string" || typeof input.description !== "string" ||
+      typeof input.quote !== "string" || !input.details || typeof input.details !== "object" ||
+      Array.isArray(input.details) || !Array.isArray(input.relationships)) {
+    return { success: false as const, error: "Muokattujen tietojen muoto ei kelpaa." }
+  }
+
+  const name = input.name.trim()
+  if (!name || name.length > 180) return { success: false as const, error: "Nimen tulee olla 1–180 merkkiä pitkä." }
+  if (!CAMPAIGN_IMPORT_ENTITY_TYPES.has(input.entityType)) return { success: false as const, error: "Valitse kelvollinen kohteen tyyppi." }
+  if (input.description.length > 10000 || input.quote.length > 3000) {
+    return { success: false as const, error: "Kuvaus tai lähdekatkelma on liian pitkä." }
+  }
+  if (JSON.stringify(input.details).length > 20000) return { success: false as const, error: "Lisätiedot ovat liian laajat." }
+
+  const relationships = input.relationships.slice(0, 30).flatMap((relation) => {
+    if (!relation || typeof relation.targetName !== "string" || typeof relation.relationshipType !== "string") return []
+    const targetName = relation.targetName.trim().slice(0, 180)
+    const relationshipType = relation.relationshipType.trim().slice(0, 80)
+    if (!targetName || !relationshipType) return []
+    return [{ targetName, relationshipType, description: typeof relation.description === "string" ? relation.description.slice(0, 500) : "" }]
+  })
+
+  const access = await requireCampaignGMFromBatch(batchId)
+  if ("error" in access) return { success: false as const, error: access.error }
+  if (!["review", "partial"].includes(access.status)) {
+    return { success: false as const, error: "Tämän tuontierän ehdotuksia ei voi enää muokata." }
+  }
+
+  const db = createServiceClient()
+  const { data: item, error: lookupError } = await db.from("campaign_import_items")
+    .select("id, source_reference, status")
+    .eq("id", itemId).eq("batch_id", batchId).eq("event_id", access.eventId)
+    .maybeSingle()
+  if (lookupError || !item) return { success: false as const, error: lookupError?.message ?? "Ehdotusta ei löytynyt." }
+  if (!["needs_review", "accepted"].includes(item.status)) {
+    return { success: false as const, error: "Vain tarkistettavana olevia ehdotuksia voi muokata." }
+  }
+
+  const previousReference = item.source_reference && typeof item.source_reference === "object"
+    ? item.source_reference as Record<string, unknown> : {}
+  const { error } = await db.from("campaign_import_items").update({
+    name,
+    entity_type: input.entityType,
+    raw_text: input.description.trim(),
+    parsed_data: input.details,
+    source_reference: { ...previousReference, quote: input.quote.trim() },
+    proposed_relationships: relationships,
+    updated_at: new Date().toISOString(),
+  }).eq("id", itemId).eq("batch_id", batchId).eq("event_id", access.eventId)
+  if (error) return { success: false as const, error: error.message }
+
+  revalidatePath("/events/" + access.eventId)
+  return { success: true as const }
+}
