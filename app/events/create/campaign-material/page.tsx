@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArchiveCard, ArchiveCardButton, ArchiveCardContent, ArchiveCardHeader, ArchiveCardTitle } from "@/components/archive-frame"
+import { ArchiveCard, ArchiveCardButton, ArchiveCardContent, ArchiveFrame } from "@/components/archive-frame"
 import { CampaignImportPanel } from "@/components/campaign-import-panel"
 import { createCampaignImportDraft } from "@/app/actions/campaign-import"
 import { ArrowLeft, Loader2 } from "lucide-react"
@@ -29,30 +29,32 @@ export default function CreateCampaignFromMaterialPage() {
 
   return (
     <div className="min-h-screen room-environment">
-      <main className="container mx-auto max-w-2xl px-4 py-8">
-        <div className="mb-6">
-          <ArchiveCardButton onClick={() => router.back()} icon={<ArrowLeft className="h-4 w-4" />}>
-            Takaisin
-          </ArchiveCardButton>
-        </div>
+      <main className="container mx-auto max-w-3xl px-4 py-8">
+        <ArchiveFrame className="w-full">
+          <div className="space-y-5 p-4 sm:p-6">
+            <div>
+              <ArchiveCardButton onClick={() => router.back()} icon={<ArrowLeft className="h-4 w-4" />}>
+                Takaisin
+              </ArchiveCardButton>
+            </div>
 
-        {eventId ? (
-          <CampaignImportPanel eventId={eventId} finalizeOnComplete />
-        ) : busy ? (
-          <ArchiveCard>
-            <ArchiveCardContent className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin" />
-              Avataan kampanjan aineiston tuontia…
-            </ArchiveCardContent>
-          </ArchiveCard>
-        ) : (
-          <ArchiveCard>
-            <ArchiveCardContent className="space-y-3 py-6">
-              <p role="alert" className="text-sm text-destructive">{error || "Kampanjan valmistelun avaaminen epäonnistui."}</p>
-              <ArchiveCardButton onClick={() => router.back()} icon={<ArrowLeft className="h-4 w-4" />}>Takaisin</ArchiveCardButton>
-            </ArchiveCardContent>
-          </ArchiveCard>
-        )}
+            {eventId ? (
+              <CampaignImportPanel eventId={eventId} finalizeOnComplete />
+            ) : busy ? (
+              <div className="flex items-center gap-3 py-8 text-sm">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                Avataan kampanjan aineiston tuontia…
+              </div>
+            ) : (
+              <ArchiveCard corners={false}>
+                <ArchiveCardContent className="space-y-3 py-6">
+                  <p role="alert" className="text-sm">{error || "Kampanjan valmistelun avaaminen epäonnistui."}</p>
+                  <ArchiveCardButton onClick={() => router.back()} icon={<ArrowLeft className="h-4 w-4" />}>Takaisin</ArchiveCardButton>
+                </ArchiveCardContent>
+              </ArchiveCard>
+            )}
+          </div>
+        </ArchiveFrame>
       </main>
     </div>
   )
