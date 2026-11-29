@@ -20,6 +20,8 @@ export default function GrimoireCodexTestPage() {
   const [loading, setLoading] = useState(false)
   const [detailsLoading, setDetailsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [browserTest, setBrowserTest] = useState<string | null>(null)
+  const [browserTesting, setBrowserTesting] = useState(false)
 
   async function search() {
     if (query.trim().length < 2) return
@@ -36,6 +38,35 @@ export default function GrimoireCodexTestPage() {
       setResults(null)
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function testBrowserConnection() {
+    setBrowserTesting(true)
+    setBrowserTest(null)
+    try {
+      const url = new URL('https://db.grimoirecodex.org/api/v1/search')
+      url.searchParams.set('q', query.trim() || 'Pathfinder')
+      url.searchParams.set('type', 'book')
+      url.searchParams.set('limit', '5')
+      const response = await fetch(url.toString(), {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      })
+      const contentType = response.headers.get('content-type') || 'content-type puuttuu'
+      if (!response.ok) {
+        setBrowserTest(`HTTP ${response.status}; ${contentType}`)
+      } else if (!contentType.includes('application/json')) {
+        setBrowserTest(`Vastaus ei ole JSON: ${contentType}`)
+      } else {
+        const data = await response.json()
+        setBrowserTest(`Selainyhteys toimii: ${data.items?.length ?? 0} tulosta. CORS sallii suoran API-kutsun.`)
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      setBrowserTest(`Selainkutsu estyi: ${message}. Tämä voi tarkoittaa CORS-estettä tai Cloudflare-haastetta.`)
+    } finally {
+      setBrowserTesting(false)
     }
   }
 
@@ -73,6 +104,10 @@ export default function GrimoireCodexTestPage() {
             <Input value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && search()} placeholder="Kirjan nimi..." />
             <ArchiveButton onClick={search} disabled={loading}>{loading ? 'Haetaan…' : 'Hae'}</ArchiveButton>
           </div>
+          <ArchiveButton onClick={testBrowserConnection} disabled={browserTesting}>
+            {browserTesting ? 'Testataan selaimen yhteyttä…' : 'Testaa suora selainyhteys'}
+          </ArchiveButton>
+          {browserTest && <p className="text-sm break-words">{browserTest}</p>}
           {error && <p className="text-sm text-red-600">{error}</p>}
           {results && (
             <div className="space-y-2">
