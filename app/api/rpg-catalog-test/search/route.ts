@@ -22,8 +22,21 @@ export async function GET(request: NextRequest) {
     })
 
     const contentType = response.headers.get('content-type') || ''
+    const cfRay = response.headers.get('cf-ray')
+    const cfMitigated = response.headers.get('cf-mitigated')
+    const server = response.headers.get('server')
+
     if (!contentType.includes('application/json')) {
-      console.error('GrimoireCodexDB returned a non-JSON response:', response.status, response.url, contentType)
+      const bodyPreview = (await response.text()).slice(0, 600).replace(/\s+/g, ' ')
+      console.error('GrimoireCodexDB non-JSON diagnostic:', {
+        status: response.status,
+        url: response.url,
+        contentType,
+        server,
+        cfRay,
+        cfMitigated,
+        bodyPreview,
+      })
       return NextResponse.json(
         { error: 'GrimoireCodexDB returned an unexpected response', details: `HTTP ${response.status}; expected JSON` },
         { status: 502 },
