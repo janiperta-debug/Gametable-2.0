@@ -48,28 +48,57 @@ function parseXMLSearchResults(xmlText: string): SearchResult[] {
   })
 }
 
+function addThumbnailsFromXml(xmlText: string, thumbnailMap: Map<number, string>) {
+  if (!xmlText) return
+
+  const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' })
+  const result = parser.parse(xmlText)
+  if (!result.items || !result.items.item) return
+
+  const items = Array.isArray(result.items.item) ? result.items.item : [result.items.item]
+  for (const item of items) {
+    const id = parseInt(String(item['@_id']), 10)
+    const thumbnail = typeof item.thumbnail === 'string' ? item.thumbnail : null
+    if (Number.isFinite(id) && thumbnail) thumbnailMap.set(id, thumbnail)
+  }
+}
+
 async function fetchThumbnails(ids: number[], headers: Record<string, string>): Promise<Map<number, string>> {
   const thumbnailMap = new Map<number, string>()
   if (ids.length === 0) return thumbnailMap
 
+  // First try the efficient batch request. Some RPGGeek responses may reject
+  // or omit items from multi-ID requests, so a missing thumbnail is not final.
   try {
     const detailsUrl = `https://rpggeek.com/xmlapi2/thing?id=${ids.join(',')}`
     const response = await fetch(detailsUrl, { headers, cache: 'no-store' })
-    if (!response.ok) return thumbnailMap
-
-    const xmlText = await response.text()
-    const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' })
-    const result = parser.parse(xmlText)
-    if (!result.items || !result.items.item) return thumbnailMap
-
-    const items = Array.isArray(result.items.item) ? result.items.item : [result.items.item]
-    for (const item of items) {
-      const id = parseInt(String(item['@_id']), 10)
-      const thumbnail = item.thumbnail as string | undefined
-      if (thumbnail) thumbnailMap.set(id, thumbnail)
+    if (response.ok) {
+      addThumbnailsFromXml(await response.text(), thumbnailMap)
+    } else {
+      console.warn('RPGGeek thumbnail batch fetch failed:', response.status)
     }
   } catch (error) {
     console.error('RPGGeek thumbnail batch fetch error:', error)
+  }
+
+  // Retry only missing images individually. This mirrors the single-item
+  // details request, which is more reliable than the batch request for some IDs.
+  const missingIds = ids.filter(id => !thumbnailMap.has(id))
+  for (const id of missingIds) {
+    try {
+      const response = await fetch(
+        `https://rpggeek.com/xmlapi2/thing?id=${id}`,
+        { headers, cache: 'no-store' },
+      )
+      if (!response.ok) {
+        console.warn(`RPGGeek thumbnail fetch failed for ${id}:`, response.status)
+        continue
+      }
+
+      addThumbnailsFromXml(await response.text(), thumbnailMap)
+    } catch (error) {
+      console.error(`RPGGeek thumbnail fetch error for ${id}:`, error)
+    }
   }
 
   return thumbnailMap
