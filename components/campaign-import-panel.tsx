@@ -457,6 +457,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                     {["uploaded", "review", "failed"].includes(batch.status) && (
                       <ArchiveCardButton disabled={busy} onClick={() => handleCancel(batch.id)}>Peruuta erä</ArchiveCardButton>
                     )}
+                  </div>
                   </ArchiveCardContent>
 
                   {expandedItemsBatchId === batch.id && (
