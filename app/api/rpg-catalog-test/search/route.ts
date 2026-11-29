@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 const API_BASE = 'https://db.grimoirecodex.org/api/v1'
+const API_HEADERS = {
+  Accept: 'application/json',
+  'User-Agent': 'GameTable/0.1 (+https://www.gametable.fi)',
+}
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get('query')?.trim()
@@ -16,7 +20,7 @@ export async function GET(request: NextRequest) {
     url.searchParams.set('limit', '20')
 
     const response = await fetch(url, {
-      headers: { Accept: 'application/json' },
+      headers: API_HEADERS,
       cache: 'no-store',
       signal: AbortSignal.timeout(12000),
     })
