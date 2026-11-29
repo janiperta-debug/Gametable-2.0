@@ -366,10 +366,12 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
 
   return (
     <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Lisää kampanjan käsikirjoituksia, PDF-tiedostoja, kuvia tai muistiinpanoja samaan tuontierään.
-          Kartanon henkilökunta kokoaa aineistosta tarkistettavat ehdotukset. Mitään ei lisätä kampanjaan ilman hyväksyntääsi.
-        </p>
+        <ArchiveCard corners={false}>
+          <ArchiveCardContent className="pt-4">
+            <p className="text-sm">Lisää kampanjan käsikirjoituksia, PDF-tiedostoja, kuvia tai muistiinpanoja samaan tuontierään.
+            Kartanon henkilökunta kokoaa aineistosta tarkistettavat ehdotukset. Mitään ei lisätä kampanjaan ilman hyväksyntääsi.</p>
+          </ArchiveCardContent>
+        </ArchiveCard>
 
         <ArchiveCard corners={false}><ArchiveCardContent className="space-y-3 pt-4">
           <label className="block text-sm font-medium text-accent-gold" htmlFor={`campaign-import-files-${eventId}`}>
@@ -411,11 +413,13 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
         {error && <ArchiveCard corners={false}><ArchiveCardContent className="py-3 text-sm"><p role="alert">{error}</p></ArchiveCardContent></ArchiveCard>}
 
         <div className="space-y-3">
-          <div className="text-sm font-medium">Aiemmat tuontierät</div>
+          <ArchiveCard corners={false}>
+            <ArchiveCardHeader><ArchiveCardTitle>Aiemmat tuontierät</ArchiveCardTitle></ArchiveCardHeader>
+            <ArchiveCardContent>
           {loading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Ladataan tuontieriä…</div>
+            <div className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />Ladataan tuontieriä…</div>
           ) : batches.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Tälle kampanjalle ei ole vielä tuontieriä.</p>
+            <p className="text-sm">Tälle kampanjalle ei ole vielä tuontieriä.</p>
           ) : (
             <div className="space-y-2">
               {batches.map((batch) => (
@@ -564,6 +568,8 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
               ))}
             </div>
           )}
+            </ArchiveCardContent>
+          </ArchiveCard>
         </div>
 
         {finalizeOnComplete && (
