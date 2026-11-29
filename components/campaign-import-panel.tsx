@@ -563,7 +563,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                       </ArchiveCardContent>
                     </ArchiveCard>
                   )}
-
+                </ArchiveCard>
                 </div>
               ))}
             </div>
