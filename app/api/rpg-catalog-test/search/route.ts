@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const url = new URL('/search', API_BASE)
+    const url = new URL(`${API_BASE}/search`)
     url.searchParams.set('q', query)
     url.searchParams.set('type', 'book')
     url.searchParams.set('limit', '20')
@@ -20,6 +20,15 @@ export async function GET(request: NextRequest) {
       cache: 'no-store',
       signal: AbortSignal.timeout(12000),
     })
+
+    const contentType = response.headers.get('content-type') || ''
+    if (!contentType.includes('application/json')) {
+      console.error('GrimoireCodexDB returned a non-JSON response:', response.status, response.url, contentType)
+      return NextResponse.json(
+        { error: 'GrimoireCodexDB returned an unexpected response', details: `HTTP ${response.status}; expected JSON` },
+        { status: 502 },
+      )
+    }
 
     const data = await response.json()
 
