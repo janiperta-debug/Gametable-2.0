@@ -366,7 +366,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
 
   return (
     <div className="space-y-4">
-        <ArchiveCard corners={false}><ArchiveCardContent className="space-y-3 pt-4">
+        <div className="space-y-3">
           <p className="text-sm">Lisää kampanjan käsikirjoituksia, PDF-tiedostoja, kuvia tai muistiinpanoja samaan tuontierään.
           Kartanon henkilökunta kokoaa aineistosta tarkistettavat ehdotukset. Mitään ei lisätä kampanjaan ilman hyväksyntääsi.</p>
           <ArchiveDivider />
@@ -402,16 +402,13 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
           <ArchiveCardButton onClick={handleUpload} active fullWidth disabled={!files.length || busy} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}>
             {busy ? processingLabel : `Lisää ${files.length || ""} lähdettä tuontierään`}
           </ArchiveCardButton>
-        </ArchiveCardContent></ArchiveCard>
+        </div>
 
-        {extractionSummary && <ArchiveCard corners={false}><ArchiveCardContent className="py-3 text-sm"><ArchiveCardTitle>{extractionSummary}</ArchiveCardTitle></ArchiveCardContent></ArchiveCard>}
-
-        {error && <ArchiveCard corners={false}><ArchiveCardContent className="py-3 text-sm"><p role="alert">{error}</p></ArchiveCardContent></ArchiveCard>}
+        {extractionSummary && <><ArchiveDivider /><p className="text-sm">{extractionSummary}</p></>}
+        {error && <><ArchiveDivider /><p role="alert" className="text-sm">{error}</p></>}
 
         <div className="space-y-3">
-          <ArchiveCard corners={false}>
-            <ArchiveCardHeader><ArchiveCardTitle>Aiemmat tuontierät</ArchiveCardTitle></ArchiveCardHeader>
-            <ArchiveCardContent>
+          <ArchiveCardHeader><ArchiveCardTitle>Aiemmat tuontierät</ArchiveCardTitle></ArchiveCardHeader>
           {loading ? (
             <div className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />Ladataan tuontieriä…</div>
           ) : batches.length === 0 ? (
@@ -565,8 +562,6 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
               ))}
             </div>
           )}
-            </ArchiveCardContent>
-          </ArchiveCard>
         </div>
 
         {finalizeOnComplete && (
