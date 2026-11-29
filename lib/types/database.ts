@@ -1,5 +1,16 @@
 // Database types matching Supabase schema
 
+export type GameExternalSource = 'rpggeek' | 'grimoirecodexdb' | 'google_books'
+
+export interface GameExternalId {
+  id: string
+  game_id: string
+  source: GameExternalSource
+  external_id: string
+  source_url: string | null
+  created_at: string
+}
+
 export interface Game {
   id: string
   bgg_id: number | null
