@@ -366,14 +366,10 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
 
   return (
     <div className="space-y-4">
-        <ArchiveCard corners={false}>
-          <ArchiveCardContent className="pt-4">
-            <p className="text-sm">Lisää kampanjan käsikirjoituksia, PDF-tiedostoja, kuvia tai muistiinpanoja samaan tuontierään.
-            Kartanon henkilökunta kokoaa aineistosta tarkistettavat ehdotukset. Mitään ei lisätä kampanjaan ilman hyväksyntääsi.</p>
-          </ArchiveCardContent>
-        </ArchiveCard>
-
         <ArchiveCard corners={false}><ArchiveCardContent className="space-y-3 pt-4">
+          <p className="text-sm">Lisää kampanjan käsikirjoituksia, PDF-tiedostoja, kuvia tai muistiinpanoja samaan tuontierään.
+          Kartanon henkilökunta kokoaa aineistosta tarkistettavat ehdotukset. Mitään ei lisätä kampanjaan ilman hyväksyntääsi.</p>
+          <ArchiveDivider />
           <label className="block text-sm font-medium text-accent-gold" htmlFor={`campaign-import-files-${eventId}`}>
             Lähdetiedostot
           </label>
@@ -421,9 +417,11 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
           ) : batches.length === 0 ? (
             <p className="text-sm">Tälle kampanjalle ei ole vielä tuontieriä.</p>
           ) : (
-            <div className="space-y-2">
-              {batches.map((batch) => (
-                <ArchiveCard key={batch.id} corners={false}><ArchiveCardContent className="flex flex-col gap-3 pt-3 sm:flex-row sm:items-center">
+            <div className="space-y-3">
+              {batches.map((batch, index) => (
+                <div key={batch.id}>
+                  {index > 0 && <ArchiveDivider />}
+                  <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium">{new Date(batch.created_at).toLocaleString("fi-FI")}</span>
@@ -458,15 +456,15 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                       <ArchiveCardButton disabled={busy} onClick={() => handleCancel(batch.id)}>Peruuta erä</ArchiveCardButton>
                     )}
                   </div>
-                  </ArchiveCardContent>
+                  </div>
 
                   {expandedItemsBatchId === batch.id && (
-                    <ArchiveCard className="mt-3 w-full" scrim>
-                      <ArchiveCardHeader className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="mt-3 space-y-3">
+                      <ArchiveDivider />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <ArchiveCardTitle>Tunnistetut ehdotukset</ArchiveCardTitle>
                         <ArchiveCardTitle className="text-xs">{reviewItems.length} ehdotusta</ArchiveCardTitle>
-                      </ArchiveCardHeader>
-                      <ArchiveCardContent className="space-y-3">
+                      </div>
                       <ArchiveCardButton
                         onClick={() => {
                           setExpandedItemsBatchId(null)
@@ -525,7 +523,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                                   <>
                                     {item.description && <p className="whitespace-pre-wrap">{item.description}</p>}
                                 {Object.keys(item.details).length > 0 && (
-                                  <ArchiveCard corners={false}><ArchiveCardContent className="space-y-1 pt-3">
+                                  <div className="space-y-1">
                                     <div className="text-xs font-medium text-accent-gold">Lisätiedot</div>
                                     {Object.entries(item.details).map(([key, value]) => (
                                       <div key={key} className="break-words text-xs">
@@ -533,13 +531,13 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                                         {typeof value === "string" ? value : JSON.stringify(value)}
                                       </div>
                                     ))}
-                                  </ArchiveCardContent></ArchiveCard>
+                                  </div>
                                 )}
-                                <ArchiveCard corners={false}><ArchiveCardContent className="pt-3">
+                                <div className="space-y-1">
                                   <div className="text-xs font-medium text-accent-gold">Lähde</div>
                                   <p className="mt-1 text-xs">{item.sourceName}{item.page ? ` · sivu ${item.page}` : ""}</p>
                                   {item.quote && <blockquote className="mt-2 border-l-2 border-accent-gold/60 pl-2 text-xs italic text-[var(--archive-gold,#d9b65c)]/85">”{item.quote}”</blockquote>}
-                                </ArchiveCardContent></ArchiveCard>
+                                </div>
                                 <ArchiveDivider />
                                 <div className="flex flex-wrap gap-3 text-xs">
                                   {item.confidence !== null && <span>Varmuusarvio: {Math.round(item.confidence * 100)} %</span>}
@@ -561,10 +559,9 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                           ))}
                         </div>
                       )}
-                      </ArchiveCardContent>
-                    </ArchiveCard>
+                    </div>
                   )}
-                </ArchiveCard>
+                </div>
               ))}
             </div>
           )}
