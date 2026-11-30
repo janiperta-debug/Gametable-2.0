@@ -19,7 +19,7 @@ import {
   acceptAllImportItems,
 } from "@/app/actions/collection-import-batches"
 
-type ImportCategory = "tcg" | "miniatures"
+type ImportCategory = "tcg" | "miniatures" | "board_game" | "rpg"
 type ImportItem = {
   id: string
   raw_text: string
@@ -244,7 +244,11 @@ export function CollectionImportReview({
         <p className="text-sm text-muted-foreground font-body">
           {category === "tcg"
             ? "Liitä korttilista. Jokainen rivi täsmäytetään GameTablen korttitietokantaan, ja voit tarkistaa ehdotukset ennen kokoelmaan lisäämistä."
-            : "Liitä miniatyyri- tai armeijalista. Tarkista yksikköehdotukset ennen kuin ne lisätään omistamaasi kokoelmaan."}
+            : category === "miniatures"
+              ? "Liitä miniatyyri- tai armeijalista. Tarkista yksikköehdotukset ennen kuin ne lisätään omistamaasi kokoelmaan."
+              : category === "rpg"
+                ? "Liitä roolipelikirjojen ja -tuotteiden lista. Tuotteet täsmäytetään GameTablen RPG-tuoterekisteriin. Tarkista ehdotukset ennen kokoelmaan lisäämistä."
+                : "Liitä lautapelilista. Tuotteet täsmäytetään GameTablen lautapelirekisteriin. Tarkista ehdotukset ennen kokoelmaan lisäämistä."}
         </p>
         {category === "tcg" && ["pokemon", "magic", "mtg", "yugioh", "lorcana", "flesh-and-blood", "fab", "riftbound", "digimon", "gundam", "star-wars-unlimited", "dragon-ball-fusion-world"].includes(tcgGame.toLowerCase()) && !batchId && (
           <div className="rounded-lg border border-accent-gold/25 bg-background/30 p-3 space-y-2">
@@ -269,7 +273,13 @@ export function CollectionImportReview({
           value={sourceText}
           onChange={(event) => setSourceText(event.target.value)}
           disabled={!!batchId}
-          placeholder={category === "tcg" ? "4 Lightning Bolt\n2 Counterspell\n1 Sol Ring" : "5 Intercessors\n3 Aggressors\n1 Captain"}
+          placeholder={category === "tcg"
+            ? "4 Lightning Bolt\n2 Counterspell\n1 Sol Ring"
+            : category === "miniatures"
+              ? "5 Intercessors\n3 Aggressors\n1 Captain"
+              : category === "rpg"
+                ? "Dungeons & Dragons Player’s Handbook\nPathfinder Core Rulebook\nCall of Cthulhu Keeper Rulebook"
+                : "Wingspan\nCatan\nTicket to Ride"}
           className={`w-full min-h-[130px] rounded-md px-3 py-2 text-sm font-mono ${archiveField}`}
         />
         {analysisError && !batchId && (
