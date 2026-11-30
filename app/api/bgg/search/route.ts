@@ -18,16 +18,44 @@ interface CatalogGame {
   thumbnail_url: string | null
 }
 
-async function fetchBggXml(url: string, headers: Record<string, string>): Promise<Response> {
+const BGG_MIN_REQUEST_INTERVAL_MS = 5000
+let lastBggRequestAt = 0
+
+async function waitForBggRateLimit(): Promise<void> {
+  const elapsed = Date.now() - lastBggRequestAt
+  const waitMs = Math.max(0, BGG_MIN_REQUEST_INTERVAL_MS - elapsed)
+  if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs))
+}
+
+async function fetchBggXml(url: string, headers: Record<string, string>, label: string): Promise<Response> {
   let response: Response | null = null
+
   for (let attempt = 0; attempt < 4; attempt++) {
+    await waitForBggRateLimit()
+    const startedAt = Date.now()
     response = await fetch(url, { headers, cache: 'no-store', signal: AbortSignal.timeout(15000) })
+    lastBggRequestAt = Date.now()
+
+    console.info('[BGG search diagnostic]', {
+      request: label,
+      attempt: attempt + 1,
+      status: response.status,
+      contentType: response.headers.get('content-type'),
+      durationMs: lastBggRequestAt - startedAt,
+      retryAfter: response.headers.get('Retry-After'),
+    })
+
     if (response.status !== 202) return response
+
     if (attempt < 3) {
       const retryAfter = Number(response.headers.get('Retry-After'))
-      await new Promise(resolve => setTimeout(resolve, Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 4000) : 1200 * (attempt + 1)))
+      const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
+        ? retryAfter * 1000
+        : 5000 * (attempt + 1)
+      await new Promise(resolve => setTimeout(resolve, delayMs))
     }
   }
+
   return response!
 }
 
@@ -89,7 +117,15 @@ async function fetchThingMeta(
     const idsParam = ids.join(',')
     const detailsUrl = `https://boardgamegeek.com/xmlapi2/thing?id=${idsParam}`
     
-    const response = await fetch(detailsUrl, { headers, cache: 'no-store' })
+    await waitForBggRateLimit()
+    const response = await fetch(detailsUrl, { headers, cache: 'no-store', signal: AbortSignal.timeout(15000) })
+    lastBggRequestAt = Date.now()
+    console.info('[BGG search diagnostic]', {
+      request: 'thing-metadata',
+      status: response.status,
+      contentType: response.headers.get('content-type'),
+      retryAfter: response.headers.get('Retry-After'),
+    })
     
     if (!response.ok) {
       console.log("BGG thing batch fetch failed:", response.status)
@@ -214,12 +250,26 @@ export async function GET(request: NextRequest) {
     // Catalog-first means local Catalog data is preferred, not that BGG is skipped.
     // BGG remains the complementary source so broader matches and expansions stay visible.
     const baseUrl = `https://boardgamegeek.com/xmlapi2/search?query=${encodeURIComponent(query)}&type=boardgame`
-    const [exactResponse, broadResponse] = await Promise.all([
-      fetchBggXml(`${baseUrl}&exact=1`, headers),
-      fetchBggXml(baseUrl, headers),
-    ])
-    const exactResults = exactResponse.ok ? parseXMLSearchResults(await exactResponse.text()) : []
-    const broadResults = broadResponse.ok ? parseXMLSearchResults(await broadResponse.text()) : []
+    // BGG requests are deliberately sequential and spaced to avoid API throttling.
+    const exactResponse = await fetchBggXml(`${baseUrl}&exact=1`, headers, 'exact-search')
+    const exactXml = exactResponse.ok ? await exactResponse.text() : ''
+    const exactResults = parseXMLSearchResults(exactXml)
+    console.info('[BGG search diagnostic] exact response parsed', {
+      status: exactResponse.status,
+      bodyLength: exactXml.length,
+      parsedItems: exactResults.length,
+      hasItemsRoot: /<items(?:\\s|>)/i.test(exactXml),
+    })
+
+    const broadResponse = await fetchBggXml(baseUrl, headers, 'broad-search')
+    const broadXml = broadResponse.ok ? await broadResponse.text() : ''
+    const broadResults = parseXMLSearchResults(broadXml)
+    console.info('[BGG search diagnostic] broad response parsed', {
+      status: broadResponse.status,
+      bodyLength: broadXml.length,
+      parsedItems: broadResults.length,
+      hasItemsRoot: /<items(?:\\s|>)/i.test(broadXml),
+    })
     const bggResults = [...exactResults, ...broadResults].filter((result, index, all) =>
       all.findIndex(candidate => candidate.id === result.id) === index
     )
