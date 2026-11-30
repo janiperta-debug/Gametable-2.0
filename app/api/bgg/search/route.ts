@@ -258,7 +258,7 @@ export async function GET(request: NextRequest) {
       status: exactResponse.status,
       bodyLength: exactXml.length,
       parsedItems: exactResults.length,
-      hasItemsRoot: /<items(?:\\s|>)/i.test(exactXml),
+      hasItemsRoot: exactXml.toLowerCase().includes('<items'),
     })
 
     const broadResponse = await fetchBggXml(baseUrl, headers, 'broad-search')
@@ -268,7 +268,7 @@ export async function GET(request: NextRequest) {
       status: broadResponse.status,
       bodyLength: broadXml.length,
       parsedItems: broadResults.length,
-      hasItemsRoot: /<items(?:\\s|>)/i.test(broadXml),
+      hasItemsRoot: broadXml.toLowerCase().includes('<items'),
     })
     const bggResults = [...exactResults, ...broadResults].filter((result, index, all) =>
       all.findIndex(candidate => candidate.id === result.id) === index
