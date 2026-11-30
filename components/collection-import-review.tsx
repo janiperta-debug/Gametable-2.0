@@ -10,6 +10,7 @@ import { createClient as createSupabaseBrowserClient } from "@/lib/supabase/clie
 import { processPokemonCardImageImport } from "@/app/actions/pokemon-card-image-import"
 import { processTcgCardImageImport } from "@/app/actions/tcg-card-image-import"
 import { processGameProductImageImport } from "@/app/actions/game-product-image-import"
+import { processGameProductPdfImport } from "@/app/actions/game-product-pdf-import"
 import {
   createTextImportBatch,
   processCollectionImportBatch,
@@ -93,6 +94,34 @@ export function CollectionImportReview({
     }
   }
 
+  const handlePdfImport = async (file?: File) => {
+    if (!file || busy || (category !== "board_game" && category !== "rpg")) return
+    if (file.type !== "application/pdf" || file.size > 20 * 1024 * 1024) {
+      setAnalysisError("Valitse enintään 20 Mt:n PDF-tiedosto.")
+      return
+    }
+    setBusy(true)
+    setAnalysisError(null)
+    try {
+      const supabase = createSupabaseBrowserClient()
+      const { data: { user }, error: userError } = await supabase.auth.getUser()
+      if (userError || !user) throw new Error("Kirjaudu sisään ennen tiedoston tuontia.")
+      const storagePath = `${user.id}/${crypto.randomUUID()}.pdf`
+      const { error: uploadError } = await supabase.storage.from("collection-import-images").upload(storagePath, file, { contentType: "application/pdf", upsert: false })
+      if (uploadError) throw new Error(uploadError.message)
+      const processed = await processGameProductPdfImport({ category, storagePath })
+      if (!processed.success) throw new Error(processed.error)
+      await refreshBatch(processed.batchId)
+      setBatchId(processed.batchId)
+      toast({ title: "PDF käsitelty", description: `${processed.itemCount} riviä poimittu, ${processed.candidateCount} tuotetietokantaosumaa tarkistettavaksi.` })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "PDF-tuonti epäonnistui."
+      setAnalysisError(message)
+      toast({ title: "PDF-tuonti epäonnistui", description: message, variant: "destructive" })
+    } finally {
+      setBusy(false)
+    }
+  }
   const handleAnalyze = async () => {
     if (!sourceText.trim() || busy) return
     setBusy(true)
@@ -287,6 +316,15 @@ export function CollectionImportReview({
               {busy ? "Tunnistetaan…" : category === "board_game" || category === "rpg" ? "Tunnista tuotteet kuvista" : "Tunnista kortit kuvasta"}
             </ArchiveCardButton>
           </div>
+        )}
+        {(category === "board_game" || category === "rpg") && (
+          <label className="block text-xs text-muted-foreground">
+            Tuo tuoteluettelo PDF-tiedostosta (enintään 20 Mt, 40 sivua)
+            <input type="file" accept="application/pdf,.pdf" disabled={!!batchId || busy}
+              onChange={(event) => handlePdfImport(event.target.files?.[0])}
+              className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-accent-gold/30 file:bg-background file:px-3 file:py-2 file:text-sm file:text-foreground"
+            />
+          </label>
         )}
         <label className="block text-xs text-muted-foreground">
           Tuo lista tiedostosta (.txt, .csv)
