@@ -19,6 +19,19 @@ interface CatalogGame {
 }
 
 
+async function fetchBggXml(url: string, headers: Record<string, string>): Promise<Response> {
+  let response: Response | null = null
+  for (let attempt = 0; attempt < 4; attempt++) {
+    response = await fetch(url, { headers, cache: 'no-store', signal: AbortSignal.timeout(15000) })
+    if (response.status !== 202) return response
+    if (attempt < 3) {
+      const retryAfter = Number(response.headers.get('Retry-After'))
+      await new Promise(resolve => setTimeout(resolve, Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 4000) : 1200 * (attempt + 1)))
+    }
+  }
+  return response!
+}
+
 function parseXMLSearchResults(xmlText: string): SearchResult[] {
   if (!xmlText || xmlText.length < 50) return []
 
@@ -231,17 +244,16 @@ export async function GET(request: NextRequest) {
 
     // Catalog-first means local Catalog data is preferred, not that RPGGeek is skipped.
     // RPGGeek remains the complementary source so broader matches stay discoverable.
-    let externalResults: SearchResult[] = []
     const normalizedQuery = query.trim()
-    const rpggUrl = `https://rpggeek.com/xmlapi2/search?query=${encodeURIComponent(normalizedQuery)}&type=rpgitem`
-    const rpggResponse = await fetch(rpggUrl, { headers, cache: 'no-store' })
-
-    if (rpggResponse.ok) {
-      externalResults = parseXMLSearchResults(await rpggResponse.text())
-    } else {
-      const bggUrl = `https://boardgamegeek.com/xmlapi2/search?query=${encodeURIComponent(normalizedQuery)}&type=rpgitem`
-      const bggResponse = await fetch(bggUrl, { headers, cache: 'no-store' })
-      if (bggResponse.ok) externalResults = parseXMLSearchResults(await bggResponse.text())
+    const externalResults: SearchResult[] = []
+    for (const host of ['https://rpggeek.com', 'https://boardgamegeek.com']) {
+      const baseUrl = `${host}/xmlapi2/search?query=${encodeURIComponent(normalizedQuery)}&type=rpgitem`
+      const [exactResponse, broadResponse] = await Promise.all([
+        fetchBggXml(`${baseUrl}&exact=1`, headers),
+        fetchBggXml(baseUrl, headers),
+      ])
+      if (exactResponse.ok) externalResults.push(...parseXMLSearchResults(await exactResponse.text()))
+      if (broadResponse.ok) externalResults.push(...parseXMLSearchResults(await broadResponse.text()))
     }
 
     const merged = mergeSearchResults(mapCatalogResults(catalogResults), externalResults)
