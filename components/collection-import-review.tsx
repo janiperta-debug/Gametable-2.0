@@ -76,6 +76,22 @@ export function CollectionImportReview({
     return result.batch
   }
 
+  const handleTextFileChange = async (file?: File) => {
+    if (!file) return
+    if (file.size > 1024 * 1024) {
+      setAnalysisError("Tekstitiedoston enimmäiskoko on 1 Mt.")
+      return
+    }
+    try {
+      const text = await file.text()
+      if (!text.trim()) throw new Error("Tiedosto on tyhjä.")
+      setSourceText(text)
+      setAnalysisError(null)
+    } catch (error) {
+      setAnalysisError(error instanceof Error ? error.message : "Tiedoston lukeminen epäonnistui.")
+    }
+  }
+
   const handleAnalyze = async () => {
     if (!sourceText.trim() || busy) return
     setBusy(true)
@@ -269,6 +285,16 @@ export function CollectionImportReview({
             </ArchiveCardButton>
           </div>
         )}
+        <label className="block text-xs text-muted-foreground">
+          Tuo lista tiedostosta (.txt, .csv)
+          <input
+            type="file"
+            accept=".txt,.csv,text/plain,text/csv"
+            disabled={!!batchId || busy}
+            onChange={(event) => handleTextFileChange(event.target.files?.[0])}
+            className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-accent-gold/30 file:bg-background file:px-3 file:py-2 file:text-sm file:text-foreground"
+          />
+        </label>
         <textarea
           value={sourceText}
           onChange={(event) => setSourceText(event.target.value)}
