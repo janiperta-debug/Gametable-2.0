@@ -262,6 +262,19 @@ export async function reviewCollectionImportItem(input: {
  * Runs a second, user-directed search for an unmatched row. The supplied
  * search text is never committed to the collection; candidates remain review-only.
  */
+async function fetchExternalXml(url: string, headers: Record<string, string>): Promise<Response> {
+  let response: Response | null = null
+  for (let attempt = 0; attempt < 4; attempt++) {
+    response = await fetch(url, { headers, cache: "no-store", signal: AbortSignal.timeout(15000) })
+    if (response.status !== 202) return response
+    if (attempt < 3) {
+      const retryAfter = Number(response.headers.get("Retry-After"))
+      await new Promise(resolve => setTimeout(resolve, Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 4000) : 1200 * (attempt + 1)))
+    }
+  }
+  return response!
+}
+
 type ExternalGameResult = { id: number; name: string; year: number | null; thumbnail: string | null; source: "bgg" | "rpggeek" }
 
 async function searchExternalGameCatalog(category: "board_game" | "rpg", query: string): Promise<ExternalGameResult[]> {
@@ -274,13 +287,17 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
   const results = new Map<string, ExternalGameResult>()
   for (const { host, source } of hosts) {
     try {
-      const url = `${host}/xmlapi2/search?query=${encodeURIComponent(query)}&type=${category === "board_game" ? "boardgame" : "rpgitem"}`
-      const response = await fetch(url, { headers, cache: "no-store", signal: AbortSignal.timeout(12000) })
-      if (!response.ok) continue
-      const parsed = parser.parse(await response.text())
-      const raw = parsed?.items?.item
-      const items = Array.isArray(raw) ? raw : raw ? [raw] : []
-      for (const item of items.slice(0, 20)) {
+      const baseUrl = `${host}/xmlapi2/search?query=${encodeURIComponent(query)}&type=${category === "board_game" ? "boardgame" : "rpgitem"}`
+      const responses = await Promise.all([
+        fetchExternalXml(`${baseUrl}&exact=1`, headers),
+        fetchExternalXml(baseUrl, headers),
+      ])
+      for (const response of responses) {
+        if (!response.ok) continue
+        const parsed = parser.parse(await response.text())
+        const raw = parsed?.items?.item
+        const items = Array.isArray(raw) ? raw : raw ? [raw] : []
+        for (const item of items.slice(0, 20)) {
         const id = Number(item["@_id"])
         const names = Array.isArray(item.name) ? item.name : item.name ? [item.name] : []
         const primary = names.find((entry: Record<string, unknown>) => entry["@_type"] === "primary") ?? names[0]
@@ -289,6 +306,7 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
         if (!Number.isSafeInteger(id) || id <= 0 || !name) continue
         const key = `${source}:${id}`
         results.set(key, { id, name, year: Number.isFinite(year) ? year : null, thumbnail: null, source })
+        }
       }
     } catch (error) {
       console.warn(`External ${source} import search failed`, error)
