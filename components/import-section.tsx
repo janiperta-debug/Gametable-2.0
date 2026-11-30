@@ -513,6 +513,20 @@ export function ImportSection({ selectedCategory, onImportComplete, tcgGame = "m
               {t("collection.importFrom") || "Import from"} {getSourceName()}
             </ArchiveCardButton>
           </div>
+          <div className="border-t border-accent-gold/20 pt-4">
+            <h4 className="font-heading text-lg text-accent-gold">
+              {selectedCategory === "rpgs" ? "Tuo roolipelituotteita listasta" : "Tuo lautapelejä listasta"}
+            </h4>
+            <p className="text-sm text-muted-foreground mt-1">
+              Liitä oma listasi ja tarkista tuotetietokannan ehdotukset ennen tallentamista.
+            </p>
+            <div className="mt-3">
+              <CollectionImportReview
+                category={selectedCategory === "rpgs" ? "rpg" : "board_game"}
+                onImportComplete={onImportComplete}
+              />
+            </div>
+          </div>
         </div>
       )
     }
