@@ -245,7 +245,12 @@ export async function GET(request: NextRequest) {
   let catalogResults: CatalogGame[] = []
 
   try {
+    console.info('[BGG search diagnostic] request received', { query: query.trim() })
     catalogResults = await searchCatalog(query)
+    console.info('[BGG search diagnostic] catalog response', {
+      count: catalogResults.length,
+      results: catalogResults.map(game => ({ id: game.bgg_id, name: game.name, year: game.year })),
+    })
 
     // Catalog-first means local Catalog data is preferred, not that BGG is skipped.
     // BGG remains the complementary source so broader matches and expansions stay visible.
@@ -258,6 +263,7 @@ export async function GET(request: NextRequest) {
       status: exactResponse.status,
       bodyLength: exactXml.length,
       parsedItems: exactResults.length,
+      results: exactResults.map(game => ({ id: game.id, name: game.name, year: game.yearPublished })),
       hasItemsRoot: exactXml.toLowerCase().includes('<items'),
     })
 
@@ -268,12 +274,17 @@ export async function GET(request: NextRequest) {
       status: broadResponse.status,
       bodyLength: broadXml.length,
       parsedItems: broadResults.length,
+      results: broadResults.map(game => ({ id: game.id, name: game.name, year: game.yearPublished })),
       hasItemsRoot: broadXml.toLowerCase().includes('<items'),
     })
     const bggResults = [...exactResults, ...broadResults].filter((result, index, all) =>
       all.findIndex(candidate => candidate.id === result.id) === index
     )
     const merged = mergeSearchResults(mapCatalogResults(catalogResults), bggResults)
+    console.info('[BGG search diagnostic] merged results', {
+      count: merged.length,
+      results: merged.map(game => ({ id: game.id, name: game.name, year: game.yearPublished })),
+    })
 
     if (merged.length === 0) {
       return NextResponse.json({ results: [] })
