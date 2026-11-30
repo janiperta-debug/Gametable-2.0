@@ -658,7 +658,7 @@ export function ImportSection({ selectedCategory, onImportComplete, tcgGame = "m
     )
   }
 
-  const importTitle = t("collection.bulkImport") || "Korttien lisääminen"
+  const importTitle = "Pelien lisääminen"
 
   if (embedded) {
     return (
