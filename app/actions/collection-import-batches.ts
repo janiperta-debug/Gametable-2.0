@@ -555,6 +555,52 @@ export async function searchCollectionImportItem(input: { itemId: string; search
         }
       }
     }
+  } else if (batch.category === "board_game" || batch.category === "rpg") {
+    const category = batch.category
+    const { data: games, error } = await db.from("games")
+      .select("id, bgg_id, name, year, image_url, thumbnail_url")
+      .eq("category", category).ilike("name", `%${searchName}%`).limit(30)
+    if (error) return { success: false as const, error: error.message }
+    const gameIds = (games ?? []).map((game) => game.id)
+    const [externalResult, detailsResult] = category === "rpg" && gameIds.length
+      ? await Promise.all([
+          db.from("game_external_ids").select("game_id, source, external_id, source_url").in("game_id", gameIds),
+          db.from("rpg_product_details").select("*").in("game_id", gameIds),
+        ])
+      : [{ data: [], error: null }, { data: [], error: null }]
+    if (externalResult.error) return { success: false as const, error: externalResult.error.message }
+    if (detailsResult.error) return { success: false as const, error: detailsResult.error.message }
+    for (const game of games ?? []) {
+      const external = (externalResult.data ?? []).find((row: any) => row.game_id === game.id)
+      const details = (detailsResult.data ?? []).find((row: any) => row.game_id === game.id) ?? null
+      matches.push({ id: game.id, name: game.name, extra: {
+        year: game.year, imageUrl: game.image_url, thumbnailUrl: game.thumbnail_url,
+        bggId: game.bgg_id, externalSource: external?.source ?? null,
+        externalId: external?.external_id ?? (category === "rpg" && game.bgg_id ? String(game.bgg_id) : null),
+        sourceUrl: external?.source_url ?? null, productDetails: details,
+      } })
+    }
+
+    if (category === "rpg") {
+      const compact = searchName.replace(/[\\s-]/g, "")
+      const isIsbn = /^(?:\\d{9}[\\dXx]|\\d{13})$/.test(compact)
+      const metadataQuery = db.from("rpg_product_details")
+        .select("game:games!inner(id, name, year, image_url, thumbnail_url, bgg_id)")
+        .eq("game.category", "rpg").limit(20)
+      const metadataResult = isIsbn
+        ? await metadataQuery.or(`isbn_10.eq.${compact},isbn_13.eq.${compact}`)
+        : await metadataQuery.ilike("subtitle", `%${searchName}%`)
+      if (metadataResult.error) return { success: false as const, error: metadataResult.error.message }
+      for (const row of metadataResult.data ?? []) {
+        const game = Array.isArray((row as any).game) ? (row as any).game[0] : (row as any).game
+        if (game && !matches.some((match) => match.id === game.id)) {
+          matches.push({ id: game.id, name: game.name, extra: {
+            year: game.year, imageUrl: game.image_url, thumbnailUrl: game.thumbnail_url,
+            bggId: game.bgg_id,
+          } })
+        }
+      }
+    }
   } else {
     const unitSelect = "id, name, unit_type, base_points, model_count_min, model_count_max, image_url, image_source_url, faction:mini_factions!inner(id, name, system:mini_systems!inner(id, name, code, edition))"
     const systemCode = String((batch.source_metadata as Record<string, unknown> | null)?.systemCode ?? "wh40k")
