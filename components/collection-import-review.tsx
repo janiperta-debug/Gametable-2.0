@@ -122,6 +122,36 @@ export function CollectionImportReview({
       setBusy(false)
     }
   }
+  const handleUnifiedFileChange = async (fileList?: FileList | null) => {
+    const files = Array.from(fileList ?? [])
+    if (!files.length) return
+    const images = files.filter((file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type))
+    if (images.length === files.length) {
+      if (images.length > 10 || images.some((file) => file.size > 10 * 1024 * 1024)) {
+        setAnalysisError("Valitse enintään 10 kuvaa, kukin enintään 10 Mt.")
+        return
+      }
+      setImageFiles(images)
+      setImagePreviews(images.map((file) => URL.createObjectURL(file)))
+      setAnalysisError(null)
+      return
+    }
+    if (files.length !== 1) {
+      setAnalysisError("Valitse joko useita kuvia tai yksi PDF-, TXT- tai CSV-tiedosto kerrallaan.")
+      return
+    }
+    const file = files[0]
+    setImageFiles([])
+    setImagePreviews([])
+    if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+      await handlePdfImport(file)
+    } else if (["text/plain", "text/csv", ""].includes(file.type) || /\.(txt|csv)$/i.test(file.name)) {
+      await handleTextFileChange(file)
+    } else {
+      setAnalysisError("Tiedostomuotoa ei tueta. Käytä kuvaa, PDF-, TXT- tai CSV-tiedostoa.")
+    }
+  }
+
   const handleAnalyze = async () => {
     if (!sourceText.trim() || busy) return
     setBusy(true)
@@ -302,37 +332,21 @@ export function CollectionImportReview({
           <div className="rounded-lg border border-accent-gold/25 bg-background/30 p-3 space-y-2">
             <div className="text-sm font-medium">{category === "board_game" || category === "rpg" ? "Tunnista pelejä ja tuotteita kuvista" : `Tuo ${({ pokemon: "Pokémon", magic: "Magic: The Gathering", mtg: "Magic: The Gathering", yugioh: "Yu-Gi-Oh!", lorcana: "Disney Lorcana", fab: "Flesh and Blood", "flesh-and-blood": "Flesh and Blood", riftbound: "Riftbound", digimon: "Digimon Card Game", gundam: "Gundam Card Game", "star-wars-unlimited": "Star Wars: Unlimited", "dragon-ball-fusion-world": "Dragon Ball Super: Fusion World" } as Record<string, string>)[tcgGame.toLowerCase()]}-kortteja kuvasta`}</div>
             <p className="text-xs text-muted-foreground">{category === "board_game" || category === "rpg" ? "Valitse enintään 10 kuvaa kansista, laatikoista tai tuotelistoista. Tekoäly tunnistaa näkyvät tuotteet, minkä jälkeen niitä haetaan GameTablen tuoterekisteristä tarkistettaviksi." : "Voit kuvata useita kortteja samalla kertaa. Valitse enintään 10 kansiosivua kerralla joko laitteen kuvakirjastosta tai ottamalla uudet kuvat. Jokaisesta kuvasta tunnistetaan enintään 12 korttia. Tunnistetut kortit haetaan valitun pelin omasta korttilähteestä ja kootaan yhteen tarkistettavaan tuontierään."}</p>
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy}
-              onChange={(event) => {
-                const files = Array.from(event.target.files ?? [])
-                setImageFiles(files)
-                setImagePreviews(files.map((file) => URL.createObjectURL(file)))
-                setAnalysisError(null)
-              }}
-              className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border file:border-accent-gold/30 file:bg-background file:px-3 file:py-2 file:text-sm file:text-foreground"
-            />
+
             {imagePreviews.length > 0 && <div className="space-y-2"><div className="grid grid-cols-3 sm:grid-cols-5 gap-2">{imagePreviews.map((preview, index) => <div key={preview} className="relative"><img src={preview} alt={`Kansiosivu ${index + 1}`} className="h-28 w-full rounded-md object-contain bg-black/10" /><span className="text-[10px] text-muted-foreground">{index + 1}. kuva</span></div>)}</div><p className="text-xs text-muted-foreground">{imageFiles.length} kuvaa valittuna. Varmista, että kortit näkyvät kokonaan ja keräilynumerot ovat luettavissa.</p></div>}
             <ArchiveCardButton onClick={handleImageAnalyze} active fullWidth disabled={!imageFiles.length || busy} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}>
               {busy ? "Tunnistetaan…" : category === "board_game" || category === "rpg" ? "Tunnista tuotteet kuvista" : "Tunnista kortit kuvasta"}
             </ArchiveCardButton>
           </div>
         )}
-        {(category === "board_game" || category === "rpg") && (
-          <label className="block text-xs text-muted-foreground">
-            Tuo tuoteluettelo PDF-tiedostosta (enintään 20 Mt, 40 sivua)
-            <input type="file" accept="application/pdf,.pdf" disabled={!!batchId || busy}
-              onChange={(event) => handlePdfImport(event.target.files?.[0])}
-              className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-accent-gold/30 file:bg-background file:px-3 file:py-2 file:text-sm file:text-foreground"
-            />
-          </label>
-        )}
         <label className="block text-xs text-muted-foreground">
-          Tuo lista tiedostosta (.txt, .csv)
+          Lisää kuvia tai tiedosto (kuvat enintään 10 kpl, PDF enintään 20 Mt, TXT/CSV enintään 1 Mt)
           <input
             type="file"
-            accept=".txt,.csv,text/plain,text/csv"
+            accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.txt,.csv,text/plain,text/csv"
+            multiple
             disabled={!!batchId || busy}
-            onChange={(event) => handleTextFileChange(event.target.files?.[0])}
+            onChange={(event) => handleUnifiedFileChange(event.target.files)}
             className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-accent-gold/30 file:bg-background file:px-3 file:py-2 file:text-sm file:text-foreground"
           />
         </label>
@@ -400,6 +414,23 @@ export function CollectionImportReview({
                     </Badge>
                   </div>
 
+                  {!locked && item.status !== "failed" && (
+                    <div className="space-y-2">
+                      <label className="block text-xs text-muted-foreground">
+                        Tunnistettu nimi – voit korjata ennen uutta hakua
+                        <input
+                          value={searchTerms[item.id] ?? item.parsed_data.name ?? ""}
+                          onChange={(event) => setSearchTerms((current) => ({ ...current, [item.id]: event.target.value }))}
+                          disabled={busy}
+                          className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+                          placeholder="Muokkaa tuotteen nimeä"
+                        />
+                      </label>
+                      <ArchiveCardButton onClick={() => handleSearchAgain(item)} active disabled={busy || !(searchTerms[item.id] ?? item.parsed_data.name ?? "").trim()} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}>
+                        Hae tällä nimellä / päivitä ehdotukset
+                      </ArchiveCardButton>
+                    </div>
+                  )}
                   {itemCandidates.length > 0 ? (
                     <div className="space-y-2">
                       {item.status === "accepted" && (
@@ -456,23 +487,7 @@ export function CollectionImportReview({
                       {item.review_reason && item.status !== "accepted" && <p className="text-xs text-muted-foreground">{item.review_reason}</p>}
                     </div>
                   ) : (
-                    <div className="space-y-2">
-                      <p className="text-sm text-muted-foreground">Tarkkaa osumaa ei löytynyt. Kokeile lyhyempää nimeä, vaihtoehtoista kirjoitusasua tai yksikön yleisnimeä.</p>
-                      <label className="block text-xs text-muted-foreground">
-                        Muokkaa hakusanaa
-                        <input
-                          value={searchTerms[item.id] ?? item.parsed_data.name ?? ""}
-                          onChange={(event) => setSearchTerms((current) => ({ ...current, [item.id]: event.target.value }))}
-                          disabled={locked || busy}
-                          className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
-                          placeholder="Kirjoita nimi uudelleen"
-                        />
-                      </label>
-                      <ArchiveCardButton onClick={() => handleSearchAgain(item)} active disabled={busy || locked || !(searchTerms[item.id] ?? item.parsed_data.name ?? "").trim()} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}>
-                        {busy ? "Haetaan…" : "Hae ehdotuksia uudelleen"}
-                      </ArchiveCardButton>
-                      <p className="text-xs text-muted-foreground">Haku etsii myös osittaisia nimiosumia. Mikään ehdotus ei siirry kokoelmaan ilman hyväksyntääsi.</p>
-                    </div>
+                    <p className="text-sm text-muted-foreground">Tarkkaa tietokantaosumaa ei löytynyt. Korjaa tunnistettua nimeä yllä ja hae ehdotuksia uudelleen.</p>
                   )}
 
                   {item.error_message && <p className="text-xs text-destructive">{item.error_message}</p>}
