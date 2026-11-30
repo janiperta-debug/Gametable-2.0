@@ -142,8 +142,8 @@ async function searchCatalog(query: string): Promise<CatalogGame[]> {
     addGames((nameMatches ?? []) as CatalogGame[])
 
     // ISBN and subtitle search in the RPG-specific product metadata.
-    const compactQuery = normalizedQuery.replace(/[\\s-]/g, '')
-    const looksLikeIsbn = /^(?:\\d{9}[\\dXx]|\\d{13})$/.test(compactQuery)
+    const compactQuery = normalizedQuery.replace(/[\s-]/g, '')
+    const looksLikeIsbn = /^(?:\d{9}[\dXx]|\d{13})$/.test(compactQuery)
     const metadataFilter = looksLikeIsbn
       ? `isbn_10.eq.${compactQuery},isbn_13.eq.${compactQuery}`
       : `subtitle.ilike.%${normalizedQuery}%`
