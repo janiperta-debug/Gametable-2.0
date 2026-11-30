@@ -11,6 +11,29 @@ export interface GameExternalId {
   created_at: string
 }
 
+export interface RPGProductDetails {
+  id: string
+  game_id: string
+  subtitle: string | null
+  product_type: string | null
+  edition: string | null
+  language: string | null
+  publisher: string | null
+  isbn_10: string | null
+  isbn_13: string | null
+  page_count: number | null
+  physical_format: string | null
+  release_date: string | null
+  authors: string[]
+  illustrators: string[]
+  series_name: string | null
+  original_title: string | null
+  dimensions: Record<string, unknown>
+  metadata: Record<string, unknown>
+  created_at: string
+  updated_at: string
+}
+
 export interface Game {
   id: string
   bgg_id: number | null
