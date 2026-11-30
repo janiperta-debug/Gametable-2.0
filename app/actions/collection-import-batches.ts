@@ -636,6 +636,18 @@ function parseImportLines(sourceText: string, category: CollectionImportCategory
       continue
     }
 
+    // Board-game and RPG titles are kept as one complete line. Commas and
+    // semicolons may be part of a product title or subtitle.
+    if (category === "board_game" || category === "rpg") {
+      const leadingQuantity = rawText.match(/^(\\d+)x?\\s+(.+)$/i)
+      parsed.push({
+        quantity: leadingQuantity ? Math.max(1, Number.parseInt(leadingQuantity[1], 10)) : 1,
+        name: leadingQuantity ? leadingQuantity[2].trim() : rawText,
+        rawText,
+      })
+      continue
+    }
+
     // Miniature rosters can contain one unit per line or comma/semicolon/"ja"-separated lists.
     const parts = splitMiniatureListLine(rawText)
     for (const part of parts.length ? parts : [rawText]) {
