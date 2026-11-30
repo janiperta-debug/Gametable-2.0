@@ -757,8 +757,8 @@ export async function processCollectionImportBatch(batchId: string) {
   if (batch.input_type !== "text" || !batch.source_text) {
     return { success: false as const, error: "This batch does not contain text input" }
   }
-  if (!["tcg", "miniatures"].includes(batch.category)) {
-    return { success: false as const, error: "This category is not enabled for imports yet" }
+  if (!["tcg", "miniatures", "board_game", "rpg"].includes(batch.category)) {
+    return { success: false as const, error: "Unsupported import category" }
   }
   if (batch.status !== "uploaded") {
     return { success: false as const, error: "This batch has already been processed or cannot be processed" }
@@ -1147,8 +1147,7 @@ export async function commitCollectionImportBatch(batchId: string) {
 
   if (committedCount > 0 || alreadyCommittedCount > 0) {
     const { awardCategoryImportXP } = await import("@/lib/xp-engine")
-    const xpCategory = batch.category === "tcg" ? "tcg" : "miniatures"
-    const xpResult = await awardCategoryImportXP(user.id, xpCategory)
+    const xpResult = await awardCategoryImportXP(user.id, batch.category as "board_game" | "rpg" | "tcg" | "miniatures")
     if (!xpResult.applied) {
       console.info("Collection import category XP was not applied", {
         userId: user.id,
