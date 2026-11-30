@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast"
 import { createClient as createSupabaseBrowserClient } from "@/lib/supabase/client"
 import { processPokemonCardImageImport } from "@/app/actions/pokemon-card-image-import"
 import { processTcgCardImageImport } from "@/app/actions/tcg-card-image-import"
+import { processGameProductImageImport } from "@/app/actions/game-product-image-import"
 import {
   createTextImportBatch,
   processCollectionImportBatch,
@@ -149,7 +150,9 @@ export function CollectionImportReview({
         if (uploadError) throw new Error(uploadError.message)
         storagePaths.push(storagePath)
       }
-      const processed = tcgGame.toLowerCase() === "pokemon"
+      const processed = category === "board_game" || category === "rpg"
+        ? await processGameProductImageImport({ category, storagePaths })
+        : tcgGame.toLowerCase() === "pokemon"
         ? await processPokemonCardImageImport(storagePaths)
         : await processTcgCardImageImport({ game: (tcgGame.toLowerCase() === "fab" ? "flesh-and-blood" : tcgGame.toLowerCase()) as "magic" | "yugioh" | "lorcana" | "flesh-and-blood" | "riftbound" | "digimon" | "gundam" | "star-wars-unlimited" | "dragon-ball-fusion-world", storagePaths })
       if (!processed.success) throw new Error(processed.error)
@@ -266,10 +269,10 @@ export function CollectionImportReview({
                 ? "Liitä roolipelikirjojen ja -tuotteiden lista. Tuotteet täsmäytetään GameTablen RPG-tuoterekisteriin. Tarkista ehdotukset ennen kokoelmaan lisäämistä."
                 : "Liitä lautapelilista. Tuotteet täsmäytetään GameTablen lautapelirekisteriin. Tarkista ehdotukset ennen kokoelmaan lisäämistä."}
         </p>
-        {category === "tcg" && ["pokemon", "magic", "mtg", "yugioh", "lorcana", "flesh-and-blood", "fab", "riftbound", "digimon", "gundam", "star-wars-unlimited", "dragon-ball-fusion-world"].includes(tcgGame.toLowerCase()) && !batchId && (
+        {(category === "board_game" || category === "rpg" || (category === "tcg" && ["pokemon", "magic", "mtg", "yugioh", "lorcana", "flesh-and-blood", "fab", "riftbound", "digimon", "gundam", "star-wars-unlimited", "dragon-ball-fusion-world"].includes(tcgGame.toLowerCase()))) && !batchId && (
           <div className="rounded-lg border border-accent-gold/25 bg-background/30 p-3 space-y-2">
             <div className="text-sm font-medium">Tuo {({ pokemon: "Pokémon", magic: "Magic: The Gathering", mtg: "Magic: The Gathering", yugioh: "Yu-Gi-Oh!", lorcana: "Disney Lorcana", fab: "Flesh and Blood", "flesh-and-blood": "Flesh and Blood", riftbound: "Riftbound", digimon: "Digimon Card Game", gundam: "Gundam Card Game", "star-wars-unlimited": "Star Wars: Unlimited", "dragon-ball-fusion-world": "Dragon Ball Super: Fusion World" } as Record<string, string>)[tcgGame.toLowerCase()]}-kortteja kuvasta</div>
-            <p className="text-xs text-muted-foreground">Voit kuvata useita kortteja samalla kertaa. Valitse enintään 10 kansiosivua kerralla joko laitteen kuvakirjastosta tai ottamalla uudet kuvat. Jokaisesta kuvasta tunnistetaan enintään 12 korttia. Tunnistetut kortit haetaan valitun pelin omasta korttilähteestä ja kootaan yhteen tarkistettavaan tuontierään.</p>
+            <p className="text-xs text-muted-foreground">{category === "board_game" || category === "rpg" ? "Valitse enintään 10 kuvaa kansista, laatikoista tai tuotelistoista. Tekoäly tunnistaa näkyvät tuotteet, minkä jälkeen niitä haetaan GameTablen tuoterekisteristä tarkistettaviksi." : "Voit kuvata useita kortteja samalla kertaa. Valitse enintään 10 kansiosivua kerralla joko laitteen kuvakirjastosta tai ottamalla uudet kuvat. Jokaisesta kuvasta tunnistetaan enintään 12 korttia. Tunnistetut kortit haetaan valitun pelin omasta korttilähteestä ja kootaan yhteen tarkistettavaan tuontierään."}</p>
             <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy}
               onChange={(event) => {
                 const files = Array.from(event.target.files ?? [])
@@ -281,7 +284,7 @@ export function CollectionImportReview({
             />
             {imagePreviews.length > 0 && <div className="space-y-2"><div className="grid grid-cols-3 sm:grid-cols-5 gap-2">{imagePreviews.map((preview, index) => <div key={preview} className="relative"><img src={preview} alt={`Kansiosivu ${index + 1}`} className="h-28 w-full rounded-md object-contain bg-black/10" /><span className="text-[10px] text-muted-foreground">{index + 1}. kuva</span></div>)}</div><p className="text-xs text-muted-foreground">{imageFiles.length} kuvaa valittuna. Varmista, että kortit näkyvät kokonaan ja keräilynumerot ovat luettavissa.</p></div>}
             <ArchiveCardButton onClick={handleImageAnalyze} active fullWidth disabled={!imageFiles.length || busy} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}>
-              {busy ? "Tunnistetaan kortteja…" : "Tunnista kortit kuvasta"}
+              {busy ? "Tunnistetaan…" : category === "board_game" || category === "rpg" ? "Tunnista tuotteet kuvista" : "Tunnista kortit kuvasta"}
             </ArchiveCardButton>
           </div>
         )}
