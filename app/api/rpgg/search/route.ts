@@ -169,19 +169,22 @@ async function searchCatalog(query: string): Promise<CatalogGame[]> {
     // are the identifiers understood by the existing RPG details endpoint.
     const { data: externalMatches, error: externalError } = await supabase
       .from('game_external_ids')
-      .select('game:games!inner(bgg_id, name, year, thumbnail_url)')
+      .select('external_id, game:games!inner(bgg_id, name, year, thumbnail_url)')
       .eq('source', 'rpggeek')
       .ilike('external_id', `%${compactQuery}%`)
       .eq('game.category', 'rpg')
-      .not('game.bgg_id', 'is', null)
       .limit(20)
 
     if (externalError) {
       console.error('RPG catalog external ID search failed:', externalError)
     } else {
-      for (const row of (externalMatches ?? []) as unknown as Array<{ game: CatalogGame | CatalogGame[] | null }>) {
+      for (const row of (externalMatches ?? []) as unknown as Array<{ external_id: string; game: Omit<CatalogGame, 'bgg_id'> & { bgg_id: number | null } | Array<Omit<CatalogGame, 'bgg_id'> & { bgg_id: number | null }> | null }>) {
         const game = Array.isArray(row.game) ? row.game[0] : row.game
-        if (game && Number.isFinite(game.bgg_id)) matches.set(game.bgg_id, game)
+        const externalId = Number(row.external_id)
+        const id = Number.isFinite(game?.bgg_id) ? game!.bgg_id : externalId
+        if (game && Number.isSafeInteger(id) && id > 0) {
+          matches.set(id, { bgg_id: id, name: game.name, year: game.year, thumbnail_url: game.thumbnail_url })
+        }
       }
     }
 
