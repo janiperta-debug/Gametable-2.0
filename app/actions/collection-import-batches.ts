@@ -5,6 +5,7 @@ import { createServiceClient } from "@/lib/supabase/service"
 import { upsertTcgSourceCard } from "@/lib/tcg/upsert-source-card"
 import { searchApitcgProducts, type ApitcgGame } from "@/lib/tcg/apitcg"
 import { miniatureSearchTerms, scoreCatalogMatch, splitMiniatureListLine } from "@/lib/collection/import-matching"
+import { XMLParser } from "fast-xml-parser"
 
 export type CollectionImportCategory = "tcg" | "miniatures" | "board_game" | "rpg"
 export type CollectionImportInputType = "text" | "image" | "file" | "screenshot"
@@ -261,6 +262,108 @@ export async function reviewCollectionImportItem(input: {
  * Runs a second, user-directed search for an unmatched row. The supplied
  * search text is never committed to the collection; candidates remain review-only.
  */
+type ExternalGameResult = { id: number; name: string; year: number | null; thumbnail: string | null; source: "bgg" | "rpggeek" }
+
+async function searchExternalGameCatalog(category: "board_game" | "rpg", query: string): Promise<ExternalGameResult[]> {
+  const hosts = category === "board_game"
+    ? [{ host: "https://boardgamegeek.com", source: "bgg" as const }]
+    : [{ host: "https://rpggeek.com", source: "rpggeek" as const }, { host: "https://boardgamegeek.com", source: "rpggeek" as const }]
+  const headers: Record<string, string> = { Accept: "application/xml, text/xml, */*" }
+  if (process.env.BGG_API_TOKEN) headers.Authorization = `Bearer ${process.env.BGG_API_TOKEN}`
+  const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" })
+  const results = new Map<string, ExternalGameResult>()
+  for (const { host, source } of hosts) {
+    try {
+      const url = `${host}/xmlapi2/search?query=${encodeURIComponent(query)}&type=${category === "board_game" ? "boardgame" : "rpgitem"}`
+      const response = await fetch(url, { headers, cache: "no-store", signal: AbortSignal.timeout(12000) })
+      if (!response.ok) continue
+      const parsed = parser.parse(await response.text())
+      const raw = parsed?.items?.item
+      const items = Array.isArray(raw) ? raw : raw ? [raw] : []
+      for (const item of items.slice(0, 20)) {
+        const id = Number(item["@_id"])
+        const names = Array.isArray(item.name) ? item.name : item.name ? [item.name] : []
+        const primary = names.find((entry: Record<string, unknown>) => entry["@_type"] === "primary") ?? names[0]
+        const name = String(primary?.["@_value"] ?? "").trim()
+        const year = Number(item.yearpublished?.["@_value"])
+        if (!Number.isSafeInteger(id) || id <= 0 || !name) continue
+        const key = `${source}:${id}`
+        results.set(key, { id, name, year: Number.isFinite(year) ? year : null, thumbnail: null, source })
+      }
+    } catch (error) {
+      console.warn(`External ${source} import search failed`, error)
+    }
+  }
+  const found = Array.from(results.values()).slice(0, 30)
+  // Retrieve cover thumbnails in one bounded detail request.
+  for (let offset = 0; offset < found.length; offset += 20) {
+    const group = found.slice(offset, offset + 20)
+    const source = group[0]?.source
+    const host = source === "bgg" ? "https://boardgamegeek.com" : "https://rpggeek.com"
+    try {
+      const response = await fetch(`${host}/xmlapi2/thing?id=${group.map((entry) => entry.id).join(",")}`, { headers, cache: "no-store", signal: AbortSignal.timeout(12000) })
+      if (!response.ok) continue
+      const parsed = parser.parse(await response.text())
+      const raw = parsed?.items?.item
+      const items = Array.isArray(raw) ? raw : raw ? [raw] : []
+      const byId = new Map<number, string>()
+      for (const item of items) {
+        const id = Number(item["@_id"])
+        const image = typeof item.thumbnail === "string" ? item.thumbnail : typeof item.image === "string" ? item.image : null
+        if (image) byId.set(id, image)
+      }
+      for (const entry of group) entry.thumbnail = byId.get(entry.id) ?? null
+    } catch (error) {
+      console.warn(`External ${source} thumbnail lookup failed`, error)
+    }
+  }
+  return found
+}
+
+async function ensureExternalGameInCatalog(
+  db: ReturnType<typeof createServiceClient>,
+  category: "board_game" | "rpg",
+  result: ExternalGameResult,
+): Promise<string | null> {
+  if (category === "board_game") {
+    const { data: existing } = await db.from("games").select("id").eq("bgg_id", result.id).maybeSingle()
+    if (existing?.id) return existing.id
+    const { data, error } = await db.from("games").insert({
+      bgg_id: result.id, name: result.name, category, year: result.year,
+      image_url: result.thumbnail, thumbnail_url: result.thumbnail,
+    }).select("id").single()
+    if (error) {
+      const { data: retry } = await db.from("games").select("id").eq("bgg_id", result.id).maybeSingle()
+      if (retry?.id) return retry.id
+      console.warn("Could not cache external BGG result", error.message)
+      return null
+    }
+    return data.id
+  }
+
+  const { data: existingExternal } = await db.from("game_external_ids")
+    .select("game_id").eq("source", result.source).eq("external_id", String(result.id)).maybeSingle()
+  if (existingExternal?.game_id) return existingExternal.game_id
+  const { data: game, error: gameError } = await db.from("games").insert({
+    name: result.name, category, year: result.year,
+    image_url: result.thumbnail, thumbnail_url: result.thumbnail,
+  }).select("id").single()
+  if (gameError || !game) {
+    console.warn("Could not cache external RPG result", gameError?.message)
+    return null
+  }
+  const { error: externalError } = await db.from("game_external_ids").insert({
+    game_id: game.id, source: result.source, external_id: String(result.id),
+    source_url: `https://${result.source}.com/boardgame/${result.id}`,
+  })
+  if (externalError) {
+    await db.from("games").delete().eq("id", game.id)
+    console.warn("Could not save external RPG identifier", externalError.message)
+    return null
+  }
+  return game.id
+}
+
 export async function searchCollectionImportItem(input: { itemId: string; searchName: string }) {
   const searchName = typeof input?.searchName === "string" ? input.searchName.trim().slice(0, 120) : ""
   if (!input?.itemId || !searchName) return { success: false as const, error: "Anna haettava nimi" as const }
@@ -496,72 +599,26 @@ export async function searchCollectionImportItem(input: { itemId: string; search
 
   } else if (batch.category === "board_game" || batch.category === "rpg") {
     const category = batch.category
-    const { data: games, error: gamesError } = await db
-      .from("games")
-      .select("id, bgg_id, name, year, image_url, thumbnail_url")
-      .eq("category", category)
-      .ilike("name", `%${searchName}%`)
-      .limit(40)
-    if (gamesError) return { success: false as const, error: gamesError.message }
-
-    const gameIds = (games ?? []).map((game) => game.id)
-    const [externalResult, detailsResult] = category === "rpg" && gameIds.length
-      ? await Promise.all([
-          db.from("game_external_ids").select("game_id, source, external_id, source_url").in("game_id", gameIds),
-          db.from("rpg_product_details").select("game_id, subtitle, product_type, edition, language, publisher, isbn_10, isbn_13, page_count, physical_format, release_date, authors, illustrators, series_name, original_title, dimensions, metadata").in("game_id", gameIds),
-        ])
-      : [{ data: [], error: null }, { data: [], error: null }]
-    if (externalResult.error) return { success: false as const, error: externalResult.error.message }
-    if (detailsResult.error) return { success: false as const, error: detailsResult.error.message }
-
-    for (const game of games ?? []) {
-      const externalIds = (externalResult.data ?? []).filter((row: any) => row.game_id === game.id)
-      const details = (detailsResult.data ?? []).find((row: any) => row.game_id === game.id) ?? null
-      matches.push({
-        id: game.id,
-        name: game.name,
-        extra: {
-          year: game.year,
-          imageUrl: game.image_url,
-          thumbnailUrl: game.thumbnail_url,
-          bggId: game.bgg_id,
-          externalSource: externalIds[0]?.source ?? null,
-          externalId: externalIds[0]?.external_id ?? (category === "rpg" && game.bgg_id ? String(game.bgg_id) : null),
-          sourceUrl: externalIds[0]?.source_url ?? null,
-          productDetails: details,
-        },
-      })
-    }
-
-    // RPG ISBN and subtitle lookups supplement title matching.
-    if (category === "rpg") {
-      const compact = searchName.replace(/[\\s-]/g, "")
-      const isIsbn = /^(?:\\d{9}[\\dXx]|\\d{13})$/.test(compact)
-      const metadataQuery = db.from("rpg_product_details")
-        .select("game:games!inner(id, name, year, image_url, thumbnail_url, bgg_id)")
-        .eq("game.category", "rpg")
-        .limit(20)
-      const metadataResult = isIsbn
-        ? await metadataQuery.or(`isbn_10.eq.${compact},isbn_13.eq.${compact}`)
-        : await metadataQuery.ilike("subtitle", `%${searchName}%`)
-      if (metadataResult.error) return { success: false as const, error: metadataResult.error.message }
-      for (const row of metadataResult.data ?? []) {
-        const game = Array.isArray((row as any).game) ? (row as any).game[0] : (row as any).game
-        if (game && !matches.some((match) => match.id === game.id)) {
-          matches.push({ id: game.id, name: game.name, extra: {
-            year: game.year, imageUrl: game.image_url, thumbnailUrl: game.thumbnail_url,
-            bggId: game.bgg_id, externalSource: null, externalId: null, sourceUrl: null,
-          } })
-        }
-      }
-    }
-  } else if (batch.category === "board_game" || batch.category === "rpg") {
-    const category = batch.category
-    const { data: games, error } = await db.from("games")
+    const localQuery = db.from("games")
       .select("id, bgg_id, name, year, image_url, thumbnail_url")
       .eq("category", category).ilike("name", `%${searchName}%`).limit(30)
-    if (error) return { success: false as const, error: error.message }
-    const gameIds = (games ?? []).map((game) => game.id)
+    const { data: localGames, error: localError } = await localQuery
+    if (localError) return { success: false as const, error: localError.message }
+
+    const externalResults = await searchExternalGameCatalog(category, searchName)
+    for (const result of externalResults) {
+      const catalogId = await ensureExternalGameInCatalog(db, category, result)
+      if (!catalogId || matches.some((match) => match.id === catalogId)) continue
+      matches.push({ id: catalogId, name: result.name, extra: {
+        year: result.year, imageUrl: result.thumbnail, thumbnailUrl: result.thumbnail,
+        bggId: category === "board_game" ? result.id : null,
+        externalSource: category === "rpg" ? result.source : null,
+        externalId: category === "rpg" ? String(result.id) : null,
+        sourceUrl: `https://${result.source}.com/boardgame/${result.id}`,
+      } })
+    }
+
+    const gameIds = (localGames ?? []).map((game) => game.id)
     const [externalResult, detailsResult] = category === "rpg" && gameIds.length
       ? await Promise.all([
           db.from("game_external_ids").select("game_id, source, external_id, source_url").in("game_id", gameIds),
@@ -570,14 +627,16 @@ export async function searchCollectionImportItem(input: { itemId: string; search
       : [{ data: [], error: null }, { data: [], error: null }]
     if (externalResult.error) return { success: false as const, error: externalResult.error.message }
     if (detailsResult.error) return { success: false as const, error: detailsResult.error.message }
-    for (const game of games ?? []) {
-      const external = (externalResult.data ?? []).find((row: any) => row.game_id === game.id)
+
+    for (const game of localGames ?? []) {
+      const externalIds = (externalResult.data ?? []).filter((row: any) => row.game_id === game.id)
       const details = (detailsResult.data ?? []).find((row: any) => row.game_id === game.id) ?? null
-      matches.push({ id: game.id, name: game.name, extra: {
+      if (!matches.some((match) => match.id === game.id)) matches.push({ id: game.id, name: game.name, extra: {
         year: game.year, imageUrl: game.image_url, thumbnailUrl: game.thumbnail_url,
-        bggId: game.bgg_id, externalSource: external?.source ?? null,
-        externalId: external?.external_id ?? (category === "rpg" && game.bgg_id ? String(game.bgg_id) : null),
-        sourceUrl: external?.source_url ?? null, productDetails: details,
+        bggId: game.bgg_id,
+        externalSource: externalIds[0]?.source ?? null,
+        externalId: externalIds[0]?.external_id ?? (category === "rpg" && game.bgg_id ? String(game.bgg_id) : null),
+        sourceUrl: externalIds[0]?.source_url ?? null, productDetails: details,
       } })
     }
 
@@ -593,12 +652,10 @@ export async function searchCollectionImportItem(input: { itemId: string; search
       if (metadataResult.error) return { success: false as const, error: metadataResult.error.message }
       for (const row of metadataResult.data ?? []) {
         const game = Array.isArray((row as any).game) ? (row as any).game[0] : (row as any).game
-        if (game && !matches.some((match) => match.id === game.id)) {
-          matches.push({ id: game.id, name: game.name, extra: {
-            year: game.year, imageUrl: game.image_url, thumbnailUrl: game.thumbnail_url,
-            bggId: game.bgg_id,
-          } })
-        }
+        if (game && !matches.some((match) => match.id === game.id)) matches.push({ id: game.id, name: game.name, extra: {
+          year: game.year, imageUrl: game.image_url, thumbnailUrl: game.thumbnail_url,
+          bggId: game.bgg_id, externalSource: null, externalId: null, sourceUrl: null,
+        } })
       }
     }
   } else {
