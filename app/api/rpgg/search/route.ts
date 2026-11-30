@@ -18,6 +18,7 @@ interface CatalogGame {
   thumbnail_url: string | null
 }
 
+
 function parseXMLSearchResults(xmlText: string): SearchResult[] {
   if (!xmlText || xmlText.length < 50) return []
 
@@ -120,8 +121,16 @@ async function searchCatalog(query: string): Promise<CatalogGame[]> {
   try {
     const supabase = await createClient()
     const normalizedQuery = query.trim()
+    const matches = new Map<number, CatalogGame>()
 
-    const { data, error } = await supabase
+    const addGames = (games: CatalogGame[] | null) => {
+      for (const game of games ?? []) {
+        if (Number.isFinite(game.bgg_id)) matches.set(game.bgg_id, game)
+      }
+    }
+
+    // Name search in the shared catalog.
+    const { data: nameMatches, error: nameError } = await supabase
       .from('games')
       .select('bgg_id, name, year, thumbnail_url')
       .eq('category', 'rpg')
@@ -129,12 +138,54 @@ async function searchCatalog(query: string): Promise<CatalogGame[]> {
       .ilike('name', `%${normalizedQuery}%`)
       .limit(20)
 
-    if (error) {
-      console.error('Catalog RPG search failed:', error)
-      return []
+    if (nameError) console.error('RPG catalog name search failed:', nameError)
+    addGames((nameMatches ?? []) as CatalogGame[])
+
+    // ISBN and subtitle search in the RPG-specific product metadata.
+    const compactQuery = normalizedQuery.replace(/[\\s-]/g, '')
+    const looksLikeIsbn = /^(?:\\d{9}[\\dXx]|\\d{13})$/.test(compactQuery)
+    const metadataFilter = looksLikeIsbn
+      ? `isbn_10.eq.${compactQuery},isbn_13.eq.${compactQuery}`
+      : `subtitle.ilike.%${normalizedQuery}%`
+
+    const { data: metadataMatches, error: metadataError } = await supabase
+      .from('rpg_product_details')
+      .select('game:games!inner(bgg_id, name, year, thumbnail_url)')
+      .or(metadataFilter)
+      .eq('game.category', 'rpg')
+      .not('game.bgg_id', 'is', null)
+      .limit(20)
+
+    if (metadataError) {
+      console.error('RPG catalog metadata search failed:', metadataError)
+    } else {
+      for (const row of (metadataMatches ?? []) as unknown as Array<{ game: CatalogGame | CatalogGame[] | null }>) {
+        const game = Array.isArray(row.game) ? row.game[0] : row.game
+        if (game && Number.isFinite(game.bgg_id)) matches.set(game.bgg_id, game)
+      }
     }
 
-    return (data ?? []) as CatalogGame[]
+    // External source IDs are searchable when they are RPGGeek IDs, which
+    // are the identifiers understood by the existing RPG details endpoint.
+    const { data: externalMatches, error: externalError } = await supabase
+      .from('game_external_ids')
+      .select('game:games!inner(bgg_id, name, year, thumbnail_url)')
+      .eq('source', 'rpggeek')
+      .ilike('external_id', `%${compactQuery}%`)
+      .eq('game.category', 'rpg')
+      .not('game.bgg_id', 'is', null)
+      .limit(20)
+
+    if (externalError) {
+      console.error('RPG catalog external ID search failed:', externalError)
+    } else {
+      for (const row of (externalMatches ?? []) as unknown as Array<{ game: CatalogGame | CatalogGame[] | null }>) {
+        const game = Array.isArray(row.game) ? row.game[0] : row.game
+        if (game && Number.isFinite(game.bgg_id)) matches.set(game.bgg_id, game)
+      }
+    }
+
+    return Array.from(matches.values()).slice(0, 20)
   } catch (error) {
     console.error('Catalog RPG search error:', error)
     return []
