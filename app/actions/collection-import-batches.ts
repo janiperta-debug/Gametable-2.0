@@ -1218,8 +1218,8 @@ export async function commitCollectionImportBatch(batchId: string) {
 
   if (batchError) return { success: false as const, error: batchError.message }
   if (!batch) return { success: false as const, error: "Import batch not found" }
-  if (!["tcg", "miniatures"].includes(batch.category)) {
-    return { success: false as const, error: "This category is not enabled for imports yet" }
+  if (!["tcg", "miniatures", "board_game", "rpg"].includes(batch.category)) {
+    return { success: false as const, error: "Unsupported import category" }
   }
   if (!["review", "committing", "partial"].includes(batch.status)) {
     return { success: false as const, error: "This batch is not ready to commit" }
