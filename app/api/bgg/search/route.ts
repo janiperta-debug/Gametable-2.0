@@ -102,6 +102,8 @@ function parseXMLSearchResults(xmlText: string): SearchResult[] {
 type ThingMeta = {
   thumbnail: string | null
   type: string
+  primaryName: string | null
+  alternateNames: string[]
   baseGame: { bggId: number; name: string } | null
 }
 
@@ -151,6 +153,13 @@ async function fetchThingMeta(
       const id = parseInt(String(item['@_id']), 10)
       const thumbnail = (item.thumbnail as string | undefined) || null
       const type = String(item['@_type'] || 'boardgame')
+      const nameEntries = Array.isArray(item.name) ? item.name : item.name ? [item.name] : []
+      const primaryNameEntry = nameEntries.find((entry: Record<string, unknown>) => entry['@_type'] === 'primary')
+      const primaryName = primaryNameEntry ? String(primaryNameEntry['@_value'] || '') : null
+      const alternateNames = nameEntries
+        .filter((entry: Record<string, unknown>) => entry['@_type'] === 'alternate')
+        .map((entry: Record<string, unknown>) => String(entry['@_value'] || ''))
+        .filter(Boolean)
 
       let baseGame: { bggId: number; name: string } | null = null
       if (type === 'boardgameexpansion') {
@@ -167,7 +176,7 @@ async function fetchThingMeta(
         }
       }
 
-      metaMap.set(id, { thumbnail, type, baseGame })
+      metaMap.set(id, { thumbnail, type, primaryName, alternateNames, baseGame })
     }
   } catch (error) {
     console.error("BGG thing batch fetch error:", error)
@@ -223,7 +232,22 @@ function mergeSearchResults(catalogResults: SearchResult[], bggResults: SearchRe
     }
   }
 
-  return Array.from(merged.values()).slice(0, 20)
+  return Array.from(merged.values())
+}
+
+function normalizeSearchText(value: string): string {
+  return value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+}
+
+function getSearchRelevance(result: SearchResult, meta: ThingMeta | undefined, query: string): number {
+  const normalizedQuery = normalizeSearchText(query)
+  const names = [result.name, meta?.primaryName, ...(meta?.alternateNames ?? [])]
+    .filter((name): name is string => Boolean(name))
+    .map(normalizeSearchText)
+  if (names.some(name => name === normalizedQuery)) return 0
+  if (names.some(name => name.startsWith(normalizedQuery))) return 1
+  if (names.some(name => name.includes(normalizedQuery))) return 2
+  return 3
 }
 
 export async function GET(request: NextRequest) {
@@ -290,21 +314,29 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ results: [] })
     }
 
-    const limited = merged.slice(0, 20)
-    const meta = await fetchThingMeta(limited.map(r => r.id), headers)
+    // Enrich every unique candidate before ranking so local catalog order cannot
+    // crowd out a better BGG match and alternate names participate in relevance.
+    const meta = await fetchThingMeta(merged.map(r => r.id), headers)
 
-    const annotated = limited.map(r => {
+    const annotated = merged.map(r => {
       const m = meta.get(r.id)
       const isExpansion = m?.type === 'boardgameexpansion'
       return {
         ...r,
+        name: m?.primaryName || r.name,
         thumbnail: m?.thumbnail || r.thumbnail || null,
         type: isExpansion ? ('expansion' as const) : ('base' as const),
         baseGame: m?.baseGame || null,
       }
     })
+    annotated.sort((a, b) => getSearchRelevance(a, meta.get(a.id), query) - getSearchRelevance(b, meta.get(b.id), query))
+    const results = annotated.slice(0, 20)
+    console.info('[BGG search diagnostic] ranked results', {
+      count: results.length,
+      results: results.map(game => ({ id: game.id, name: game.name, relevance: getSearchRelevance(game, meta.get(game.id), query) })),
+    })
 
-    return NextResponse.json({ results: annotated })
+    return NextResponse.json({ results })
   } catch (error) {
     console.error('BGG search error:', error)
     return NextResponse.json({ 
