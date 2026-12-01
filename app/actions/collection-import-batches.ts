@@ -298,9 +298,12 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
   // relevance ordering as the normal collection search. That route enriches
   // candidates with edition names before ranking (e.g. Trouble via Kimble).
   if (category === "board_game") {
-    const appHost = process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}`
-      : process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL
+    // Prefer the public production domain. VERCEL_URL can point to a
+    // deployment-protected hostname, which returns 401 to server-side fetches.
+    const appHost = process.env.NEXT_PUBLIC_SITE_URL
+      || process.env.NEXT_PUBLIC_APP_URL
+      || (process.env.VERCEL_ENV === "production" ? "https://www.gametable.fi" : null)
+      || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null)
     if (appHost) {
       try {
         const response = await fetch(`${appHost.replace(/\/$/, "")}/api/bgg/search?query=${encodeURIComponent(query)}`, {
