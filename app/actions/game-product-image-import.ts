@@ -92,13 +92,9 @@ export async function processGameProductImageImport(input: {
     if (itemsError) throw new Error(itemsError.message)
     await db.from("collection_import_batches").update({ status: "review", updated_at: new Date().toISOString() }).eq("id", batch.id)
 
-    let candidateCount = 0
-    for (const item of items ?? []) {
-      const result = await searchCollectionImportItem({ itemId: item.id, searchName: String((item.parsed_data as Record<string, unknown>)?.name ?? "") })
-      if (!result.success) throw new Error(result.error)
-      candidateCount += result.candidateCount
-    }
-    return { success: true as const, batchId: batch.id, itemCount: recognitions.length, candidateCount }
+    // Recognition is persisted independently. Catalog matching is a separate,
+    // retryable step so a slow or unavailable external catalog cannot erase it.
+    return { success: true as const, batchId: batch.id, itemCount: recognitions.length, candidateCount: 0 }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Kuvatuonti epäonnistui."
     if (batchId) {
