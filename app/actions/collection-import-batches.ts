@@ -293,7 +293,44 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
   if (process.env.BGG_API_TOKEN) headers.Authorization = `Bearer ${process.env.BGG_API_TOKEN}`
   const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" })
   const results = new Map<string, ExternalGameResult>()
-  for (const { host, source } of hosts) {
+
+  // Board-game import must use the exact same BGG candidate discovery and
+  // relevance ordering as the normal collection search. That route enriches
+  // candidates with edition names before ranking (e.g. Trouble via Kimble).
+  if (category === "board_game") {
+    const appHost = process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL
+    if (appHost) {
+      try {
+        const response = await fetch(`${appHost.replace(/\\/$/, "")}/api/bgg/search?query=${encodeURIComponent(query)}`, {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: AbortSignal.timeout(30000),
+        })
+        if (response.ok) {
+          const payload = await response.json()
+          for (const item of Array.isArray(payload?.results) ? payload.results : []) {
+            const id = Number(item.id)
+            const name = String(item.name ?? "").trim()
+            if (!Number.isSafeInteger(id) || id <= 0 || !name) continue
+            results.set(`bgg:${id}`, {
+              id, name,
+              year: Number.isFinite(Number(item.yearPublished)) ? Number(item.yearPublished) : null,
+              thumbnail: typeof item.thumbnail === "string" ? item.thumbnail : null,
+              source: "bgg",
+            })
+          }
+        } else {
+          console.warn("Shared BGG search route failed; falling back to direct BGG search", response.status)
+        }
+      } catch (error) {
+        console.warn("Shared BGG search route unavailable; falling back to direct BGG search", error)
+      }
+    }
+  }
+
+  for (const { host, source } of (category === "board_game" && results.size ? [] : hosts)) {
     try {
       const baseUrl = `${host}/xmlapi2/search?query=${encodeURIComponent(query)}&type=${category === "board_game" ? "boardgame" : "rpgitem"}`
       const responses = await Promise.all([
