@@ -219,10 +219,12 @@ export function CollectionImportReview({
       await refreshBatch(processed.batchId)
       setBatchId(processed.batchId)
       toast({
-        title: "Kortit tunnistettu",
-        description: processed.candidateCount > 0
-          ? `${processed.itemCount} korttia tunnistettu ${imageFiles.length} kuvasta, ${processed.candidateCount} tietokantaosumaa tarkistettavaksi.`
-          : `${processed.itemCount} korttia tunnistettu ${imageFiles.length} kuvasta, mutta tietokantaosumia ei löytynyt. Voit tarkistaa nimet.` ,
+        title: category === "board_game" || category === "rpg" ? "Tuotteet tunnistettu" : "Kortit tunnistettu",
+        description: category === "board_game" || category === "rpg"
+          ? `${processed.itemCount} tuotetta tunnistettu ${imageFiles.length} kuvasta. Tunnistus on tallessa; tuoterekisterihaut käynnistetään erikseen.`
+          : processed.candidateCount > 0
+            ? `${processed.itemCount} korttia tunnistettu ${imageFiles.length} kuvasta, ${processed.candidateCount} tietokantaosumaa tarkistettavaksi.`
+            : `${processed.itemCount} korttia tunnistettu ${imageFiles.length} kuvasta, mutta tietokantaosumia ei löytynyt. Voit tarkistaa nimet.` ,
       })
     } catch (error) {
       const message = error instanceof Error ? error.message : "Tuntematon virhe"
@@ -242,6 +244,37 @@ export function CollectionImportReview({
       if (batchId) await refreshBatch(batchId)
     } catch (error) {
       toast({ title: "Tallennus epäonnistui", description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleSearchAllRecognized = async () => {
+    if (busy || !batchId) return
+    const searchable = items.filter((item) => !["accepted", "imported", "rejected", "failed"].includes(item.status))
+    if (!searchable.length) return
+    setBusy(true)
+    let found = 0
+    let failed = 0
+    try {
+      for (const item of searchable) {
+        const name = (searchTerms[item.id] ?? item.parsed_data.name ?? "").trim()
+        if (!name) continue
+        try {
+          const result = await searchCollectionImportItem({ itemId: item.id, searchName: name })
+          if (result.success) found += result.candidateCount
+          else failed++
+        } catch {
+          failed++
+        }
+      }
+      await refreshBatch(batchId)
+      toast({
+        title: "Tuoterekisterin haut valmiit",
+        description: `${found} ehdotusta löytyi. ${failed > 0 ? `${failed} hakua epäonnistui; tunnistetut tuotteet säilyivät ja haut voi uusia.` : "Voit tarkistaa osumat ja tarvittaessa hakea uudelleen."}`,
+      })
+    } catch (error) {
+      toast({ title: "Hakutulosten päivitys epäonnistui", description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
     } finally {
       setBusy(false)
     }
@@ -394,6 +427,11 @@ export function CollectionImportReview({
           {items.some((item) => !["accepted", "imported", "rejected", "failed"].includes(item.status) && (candidatesByItem.get(item.id)?.length ?? 0) > 0) && (
             <ArchiveCardButton onClick={handleAcceptAll} active fullWidth disabled={busy}>
               {busy ? "Hyväksytään…" : `Hyväksy kaikki ehdotukset (${items.filter((item) => !["accepted", "imported", "rejected", "failed"].includes(item.status) && (candidatesByItem.get(item.id)?.length ?? 0) > 0).length})`}
+            </ArchiveCardButton>
+          )}
+          {(category === "board_game" || category === "rpg") && items.some((item) => !["accepted", "imported", "rejected", "failed"].includes(item.status)) && (
+            <ArchiveCardButton onClick={handleSearchAllRecognized} active fullWidth disabled={busy}>
+              {busy ? "Haetaan tuoterekisteristä…" : "Hae tunnistetut tuotteet tuoterekisteristä"}
             </ArchiveCardButton>
           )}
           <div className="max-h-[65vh] overflow-y-auto overscroll-contain pr-1 space-y-3">
