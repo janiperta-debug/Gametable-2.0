@@ -2,7 +2,6 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { createServiceClient } from "@/lib/supabase/service"
-import { searchCollectionImportItem } from "@/app/actions/collection-import-batches"
 
 type ProductCategory = "board_game" | "rpg"
 
