@@ -27,7 +27,7 @@ export async function processGameProductImageImport(input: {
     const gatewayKey = process.env.AI_GATEWAY_API_KEY
     if (!gatewayKey) throw new Error("AI Gateway -yhteys puuttuu Vercelin ympäristömuuttujista")
     const label = category === "rpg" ? "roolipeli- ja roolipelituotteet" : "lautapelit"
-    const recognitions: Array<{ name: string; quantity: number; confidence: number; extra: string | null; imageIndex: number }> = []
+    const recognitions: Array<{ name: string; quantity: number; confidence: number; extra: string | null; imageIndex: number; publisher: string | null; edition: string | null; year: number | null; language: string | null; alternateNames: string[]; searchTerms: string[] }> = []
 
     for (let imageIndex = 0; imageIndex < storagePaths.length; imageIndex++) {
       const { data: file, error } = await db.storage.from("collection-import-images").download(storagePaths[imageIndex])
@@ -44,7 +44,7 @@ export async function processGameProductImageImport(input: {
           temperature: 0,
           response_format: { type: "json_object" },
           messages: [{ role: "user", content: [
-            { type: "text", text: `Tunnista kuvasta näkyvät ${label}. Lue jokainen erillinen tuote, kirjan kansi tai laatikko omaksi tuotteekseen. Palauta enintään 30 tuotetta järjestyksessä vasemmalta oikealle ja ylhäältä alas. Anna tuotteen nimi mahdollisimman tarkasti, määrä vain jos sama tuote esiintyy useasti, sekä lyhyt lisätieto kuten painos, julkaisija tai kieli jos se näkyy. Älä keksi tietoja. Älä tulkitse koristeita tai taustatekstiä tuotteiksi. Palauta vain JSON: {products:[{name:string,quantity:number,confidence:number,extra:string|null}]}. confidence 0–1.` },
+            { type: "text", text: `Tunnista kuvasta näkyvät ${label}. Tämä tehtävä on ${category === "board_game" ? "lautapelien" : "roolipelien"} tuotetunnistusta. Lue jokainen erillinen laatikko tai kirja omaksi tuotteekseen, enintään 30 tuotetta järjestyksessä vasemmalta oikealle ja ylhäältä alas. Erota toisistaan tuotteen varsinainen nimi, mahdollinen paikallinen/markkinointinimi, peruspeli tai pelisarja, painos tai versio, julkaisija, julkaisuvuosi, kieli ja tuotetunnus jos ne näkyvät. Älä päättele kansainvälistä nimeä pelkän samankaltaisuuden perusteella. Älä sekoita eri pelejä tai lisäosia toisiinsa. Jos kuvassa lukee esimerkiksi paikallinen nimi, säilytä se ensisijaisena nimenä ja lisää mahdollinen tunnettu rinnakkaisnimi erikseen vain jos se on selvä. Anna hakutermeiksi nimi, vaihtoehtoiset nimet ja tunnistukseen perustuvat lähihakusanat. Älä keksi tietoja: tuntemattomat kentät null tai tyhjä lista. Palauta vain JSON: {products:[{name:string,quantity:number,confidence:number,publisher:string|null,edition:string|null,year:number|null,language:string|null,alternateNames:string[],searchTerms:string[],extra:string|null}]}. confidence 0–1.` },
             { type: "image_url", image_url: { url: dataUrl, detail: "high" } },
           ] }],
         }),
@@ -64,6 +64,12 @@ export async function processGameProductImageImport(input: {
           confidence: Math.max(0, Math.min(1, Number(product.confidence) || 0)),
           extra: typeof product.extra === "string" ? product.extra.slice(0, 300) : null,
           imageIndex,
+          publisher: typeof product.publisher === "string" ? product.publisher.slice(0, 160) : null,
+          edition: typeof product.edition === "string" ? product.edition.slice(0, 160) : null,
+          year: Number.isInteger(Number(product.year)) && Number(product.year) > 0 ? Number(product.year) : null,
+          language: typeof product.language === "string" ? product.language.slice(0, 60) : null,
+          alternateNames: Array.isArray(product.alternateNames) ? product.alternateNames.filter((v): v is string => typeof v === "string").slice(0, 8).map(v => v.slice(0, 120)) : [],
+          searchTerms: Array.isArray(product.searchTerms) ? product.searchTerms.filter((v): v is string => typeof v === "string").slice(0, 10).map(v => v.slice(0, 120)) : [],
         })
       }
     }
@@ -79,7 +85,7 @@ export async function processGameProductImageImport(input: {
     batchId = batch.id
     const itemRows = recognitions.map((product, index) => ({
       batch_id: batch.id, row_index: index, raw_text: product.name,
-      parsed_data: { name: product.name, quantity: product.quantity, recognitionConfidence: product.confidence, extra: product.extra, sourceImageIndex: product.imageIndex },
+      parsed_data: { name: product.name, quantity: product.quantity, recognitionConfidence: product.confidence, extra: product.extra, sourceImageIndex: product.imageIndex, publisher: product.publisher, edition: product.edition, year: product.year, language: product.language, alternateNames: product.alternateNames, searchTerms: product.searchTerms },
       status: "unmatched",
     }))
     const { data: items, error: itemsError } = await db.from("collection_import_items").insert(itemRows).select("id, parsed_data")
