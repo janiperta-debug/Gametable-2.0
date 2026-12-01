@@ -147,7 +147,7 @@ export async function getCollectionImportBatch(batchId: string) {
   }
 }
 
-export async function acceptAllImportItems(input: { batchId: string; selections: Array<{ itemId: string; candidateId: string }> }) {
+export async function acceptAllImportItems(input: { batchId: string; selections: Array<{ itemId: string; candidateId: string; versionId?: string | null }> }) {
   if (!input?.batchId || !Array.isArray(input.selections) || input.selections.length < 1 || input.selections.length > 500) {
     return { success: false as const, error: "No reviewable suggestions were selected" }
   }
@@ -168,7 +168,7 @@ export async function acceptAllImportItems(input: { batchId: string; selections:
 
   const results = await Promise.all(input.selections.map(async (selection) => {
     const { data: candidate, error: candidateError } = await db.from("collection_import_candidates")
-      .select("id, catalog_id").eq("id", selection.candidateId).eq("item_id", selection.itemId).maybeSingle()
+      .select("id, catalog_id, candidate_data").eq("id", selection.candidateId).eq("item_id", selection.itemId).maybeSingle()
     if (candidateError) throw new Error(candidateError.message)
     if (!candidate) throw new Error("A selected suggestion does not belong to its import row")
     const { data: item, error: itemError } = await db.from("collection_import_items")
@@ -178,6 +178,7 @@ export async function acceptAllImportItems(input: { batchId: string; selections:
     const { error: updateError } = await db.from("collection_import_items").update({
       status: "accepted",
       selected_candidate_id: candidate.id,
+      selected_version_id: selection.versionId ?? null,
       resolved_catalog_id: candidate.catalog_id,
       updated_at: new Date().toISOString(),
     }).eq("id", item.id)
@@ -192,6 +193,7 @@ export async function reviewCollectionImportItem(input: {
   itemId: string
   decision: "accept" | "reject"
   candidateId?: string | null
+  versionId?: string | null
 }) {
   if (!input || typeof input.itemId !== "string" || !input.itemId.trim()) {
     return { success: false as const, error: "Invalid import item" }
@@ -227,7 +229,7 @@ export async function reviewCollectionImportItem(input: {
     if (input.decision === "accept") {
       const { data: candidate, error: candidateError } = await db
         .from("collection_import_candidates")
-        .select("id, catalog_id")
+        .select("id, catalog_id, candidate_data")
         .eq("id", input.candidateId!)
         .eq("item_id", item.id)
         .maybeSingle()
@@ -235,6 +237,10 @@ export async function reviewCollectionImportItem(input: {
       if (candidateError) return { success: false as const, error: candidateError.message }
       if (!candidate) return { success: false as const, error: "Selected catalog match does not belong to this item" }
       resolvedCatalogId = candidate.catalog_id
+      if (input.versionId) {
+        const versions = Array.isArray(candidate.candidate_data?.versions) ? candidate.candidate_data.versions : []
+        if (!versions.some((version: any) => String(version.id) === input.versionId)) return { success: false as const, error: "Selected BGG edition does not belong to this game" }
+      }
     }
 
     const { error: updateError } = await db
@@ -242,6 +248,7 @@ export async function reviewCollectionImportItem(input: {
       .update({
         status: input.decision === "accept" ? "accepted" : "rejected",
         selected_candidate_id: input.decision === "accept" ? input.candidateId : null,
+        selected_version_id: input.decision === "accept" ? input.versionId ?? null : null,
         resolved_catalog_id: resolvedCatalogId,
         updated_at: new Date().toISOString(),
       })
