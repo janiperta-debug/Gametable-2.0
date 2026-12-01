@@ -910,6 +910,70 @@ function parseImportLines(sourceText: string, category: CollectionImportCategory
 
 
 
+async function enrichGameProductImportLines(
+  lines: ParsedImportLine[],
+  category: "board_game" | "rpg",
+): Promise<Array<ParsedImportLine & {
+  publisher?: string | null
+  edition?: string | null
+  year?: number | null
+  language?: string | null
+  alternateNames?: string[]
+  searchTerms?: string[]
+  recognitionConfidence?: number
+}>> {
+  const gatewayKey = process.env.AI_GATEWAY_API_KEY
+  if (!gatewayKey) throw new Error("AI Gateway -yhteys puuttuu Vercelin ympäristömuuttujista")
+  const response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${gatewayKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "openai/gpt-4.1-mini",
+      temperature: 0,
+      response_format: { type: "json_object" },
+      messages: [{
+        role: "user",
+        content: `Olet GameTablen ${category === "board_game" ? "lautapeli" : "roolipeli"}-asiantuntija. Jäsennä annettu käyttäjän tuoma tuotelista. Säilytä jokainen rivi omana tuotteena ja alkuperäinen järjestys. Älä yhdistä eri pelejä, lisäosia tai painoksia. Älä keksi puuttuvia tietoja. Tunnista nimen lisäksi paikalliset nimet, vaihtoehtoiset nimet, peruspeli/sarja, painos, julkaisija, vuosi, kieli ja tuotetunnus jos ne ovat pääteltävissä annetusta tekstistä. Hakutermeihin laita alkuperäinen nimi, varmat vaihtoehtoiset nimet ja hyödylliset erilliset nimimuodot. Jos nimeen liittyy epäselvä emopeli, älä korvaa alkuperäistä nimeä sillä. Palauta JSON {items:[{index:number,name:string,publisher:string|null,edition:string|null,year:number|null,language:string|null,alternateNames:string[],searchTerms:string[],confidence:number,extra:string|null}]}. index vastaa syötteen rivin indeksiä.
+
+Rivit:
+${JSON.stringify(lines.map((line, index) => ({ index, rawText: line.rawText, name: line.name, quantity: line.quantity })))}`,
+      }],
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(30000),
+  })
+  if (!response.ok) throw new Error(`AI-tuotelistan tunnistus epäonnistui (${response.status})`)
+  const payload = await response.json()
+  const raw = payload.choices?.[0]?.message?.content
+  if (typeof raw !== "string") throw new Error("AI ei palauttanut jäsenneltyjä tuotetietoja")
+  const parsed = JSON.parse(raw) as { items?: Array<Record<string, unknown>> }
+  const byIndex = new Map<number, Record<string, unknown>>()
+  for (const item of Array.isArray(parsed.items) ? parsed.items : []) {
+    const index = Number(item.index)
+    if (Number.isInteger(index) && index >= 0 && index < lines.length) byIndex.set(index, item)
+  }
+  return lines.map((line, index) => {
+    const item = byIndex.get(index)
+    if (!item) return { ...line, searchTerms: [line.name], recognitionConfidence: 0 }
+    const cleanList = (value: unknown) => Array.isArray(value)
+      ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0).slice(0, 8).map(entry => entry.trim().slice(0, 120))
+      : []
+    const aiName = typeof item.name === "string" && item.name.trim() ? item.name.trim().slice(0, 180) : line.name
+    return {
+      ...line,
+      name: aiName,
+      publisher: typeof item.publisher === "string" ? item.publisher.slice(0, 160) : null,
+      edition: typeof item.edition === "string" ? item.edition.slice(0, 160) : null,
+      year: Number.isInteger(Number(item.year)) && Number(item.year) > 0 ? Number(item.year) : null,
+      language: typeof item.language === "string" ? item.language.slice(0, 60) : null,
+      alternateNames: cleanList(item.alternateNames),
+      searchTerms: Array.from(new Set([line.name, aiName, ...cleanList(item.alternateNames), ...cleanList(item.searchTerms)])).slice(0, 10),
+      recognitionConfidence: Math.max(0, Math.min(1, Number(item.confidence) || 0)),
+      extra: typeof item.extra === "string" ? item.extra.slice(0, 300) : null,
+    }
+  })
+}
+
 type ScryfallImportCard = {
   id: string
   name: string
@@ -1093,14 +1157,17 @@ export async function processCollectionImportBatch(batchId: string) {
 
   try {
     const category = batch.category as CollectionImportCategory
-    const lines = parseImportLines(batch.source_text, category)
-    if (lines.length === 0) throw new Error("No importable rows were found in the text")
+    const parsedLines = parseImportLines(batch.source_text, category)
+    if (parsedLines.length === 0) throw new Error("No importable rows were found in the text")
+    const lines = category === "board_game" || category === "rpg"
+      ? await enrichGameProductImportLines(parsedLines, category)
+      : parsedLines
 
     const itemRows = lines.map((line, index) => ({
       batch_id: batchId,
       row_index: index,
       raw_text: line.rawText,
-      parsed_data: { name: line.name, quantity: line.quantity, setCode: line.setCode ?? null, collectorNumber: line.collectorNumber ?? null },
+      parsed_data: { name: line.name, quantity: line.quantity, setCode: line.setCode ?? null, collectorNumber: line.collectorNumber ?? null, publisher: (line as any).publisher ?? null, edition: (line as any).edition ?? null, year: (line as any).year ?? null, language: (line as any).language ?? null, alternateNames: (line as any).alternateNames ?? [], searchTerms: (line as any).searchTerms ?? [line.name], recognitionConfidence: (line as any).recognitionConfidence ?? null, extra: (line as any).extra ?? null },
       status: "pending",
     }))
 
