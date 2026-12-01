@@ -321,6 +321,24 @@ async function logBggVersionDiagnostic(gameId: number, headers: Record<string, s
   }
   console.info("[BGG versions test] Kimble-related versions", compactVersions.filter((version: { name: string }) => /kimble/i.test(version.name)))
 
+  // Fetch the three Finnish/Nordic candidates as individual BGG version things to inspect their cover images.
+  const candidateIds = [175814, 537520, 558887]
+  const versionDetailsResponse = await fetchExternalXml(`https://boardgamegeek.com/xmlapi2/thing?id=${candidateIds.join(",")}`, headers)
+  if (versionDetailsResponse.ok) {
+    const detailsParsed = parser.parse(await versionDetailsResponse.text())
+    const rawDetails = detailsParsed?.items?.item
+    const details = Array.isArray(rawDetails) ? rawDetails : rawDetails ? [rawDetails] : []
+    console.info("[BGG versions test] Finnish candidate details", details.map((detail: Record<string, unknown>) => ({
+      id: detail["@_id"],
+      names: (Array.isArray(detail.name) ? detail.name : detail.name ? [detail.name] : []).map((name: Record<string, unknown>) => name["@_value"]),
+      year: (detail.yearpublished as Record<string, unknown> | undefined)?.["@_value"] ?? null,
+      thumbnail: detail.thumbnail ?? null,
+      image: detail.image ?? null,
+    })))
+  } else {
+    console.info("[BGG versions test] Finnish candidate detail request failed", { status: versionDetailsResponse.status })
+  }
+
 }
 
 async function searchExternalGameCatalog(category: "board_game" | "rpg", query: string): Promise<ExternalGameResult[]> {
