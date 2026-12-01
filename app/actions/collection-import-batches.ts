@@ -496,7 +496,7 @@ export async function searchCollectionImportItem(input: { itemId: string; search
     return { success: false as const, error: "This row cannot be searched in its current state" as const }
   }
 
-  const parsedData = item.parsed_data as { name?: string; setCode?: string | null; collectorNumber?: string | null }
+  const parsedData = item.parsed_data as { name?: string; setCode?: string | null; collectorNumber?: string | null; searchTerms?: string[]; alternateNames?: string[] }
   const originalSetCode = parsedData.setCode?.trim().toLowerCase()
   const originalCollectorNumber = parsedData.collectorNumber?.trim()
   const matches: Array<{ id: string; name: string; extra: Record<string, unknown> }> = []
@@ -709,13 +709,24 @@ export async function searchCollectionImportItem(input: { itemId: string; search
 
   } else if (batch.category === "board_game" || batch.category === "rpg") {
     const category = batch.category
-    const localQuery = db.from("games")
+    const aiTerms = Array.isArray(parsedData.searchTerms) ? parsedData.searchTerms : []
+    const alternateNames = Array.isArray(parsedData.alternateNames) ? parsedData.alternateNames : []
+    const searchQueries = Array.from(new Set([searchName, ...aiTerms, ...alternateNames]
+      .filter((term): term is string => typeof term === "string" && term.trim().length > 1)
+      .map((term) => term.trim().slice(0, 120)))).slice(0, 5)
+    const localResults = await Promise.all(searchQueries.map((term) => db.from("games")
       .select("id, bgg_id, name, year, image_url, thumbnail_url")
-      .eq("category", category).ilike("name", `%${searchName}%`).limit(30)
-    const { data: localGames, error: localError } = await localQuery
-    if (localError) return { success: false as const, error: localError.message }
+      .eq("category", category).ilike("name", `%${term}%`).limit(30)))
+    const localError = localResults.find((result) => result.error)
+    if (localError?.error) return { success: false as const, error: localError.error.message }
+    const localGames = Array.from(new Map(localResults.flatMap((result) => result.data ?? []).map((game) => [game.id, game])).values())
 
-    const externalResults = await searchExternalGameCatalog(category, searchName)
+    const externalMap = new Map<string, ExternalGameResult>()
+    for (const term of searchQueries) {
+      const results = await searchExternalGameCatalog(category, term)
+      for (const result of results) externalMap.set(`${result.source}:${result.id}`, result)
+    }
+    const externalResults = Array.from(externalMap.values())
     for (const result of externalResults) {
       const catalogId = await ensureExternalGameInCatalog(db, category, result)
       if (!catalogId || matches.some((match) => match.id === catalogId)) continue
@@ -793,13 +804,17 @@ export async function searchCollectionImportItem(input: { itemId: string; search
     }
   }
 
+  const rankingTerms = batch.category === "board_game" || batch.category === "rpg"
+    ? Array.from(new Set([searchName, ...((parsedData.searchTerms ?? []) as string[]), ...((parsedData.alternateNames ?? []) as string[])]))
+    : [searchName]
   const ranked = matches.map((match) => {
-    const baseScore = scoreCatalogMatch(searchName, match.name)
+    const baseScore = rankingTerms.map((term) => scoreCatalogMatch(term, match.name))
+      .sort((a, b) => b.score - a.score)[0] ?? scoreCatalogMatch(searchName, match.name)
     if (batch.category !== "board_game") return { ...match, ...baseScore }
 
     const versions = Array.isArray(match.extra.versions) ? match.extra.versions as ExternalGameVersion[] : []
     const versionMatches = versions
-      .map((version) => ({ version, ...scoreCatalogMatch(searchName, version.name) }))
+      .flatMap((version) => rankingTerms.map((term) => ({ version, ...scoreCatalogMatch(term, version.name) })))
       .filter((entry) => entry.score > 0)
       .sort((a, b) => b.score - a.score)
     const bestVersion = versionMatches[0]
