@@ -276,7 +276,7 @@ export function CollectionImportReview({
       const savedId = (item as any).selected_candidate_id as string | undefined
       const chosenId = selectedCandidateIds[item.id] ?? savedId ?? itemCandidates[0].id
       return itemCandidates.some((candidate) => candidate.id === chosenId)
-        ? [{ itemId: item.id, candidateId: chosenId }]
+        ? [{ itemId: item.id, candidateId: chosenId, versionId: selectedVersionIds[item.id] || (item as any).selected_version_id || null }]
         : []
     })
     if (!selections.length) return
@@ -286,6 +286,7 @@ export function CollectionImportReview({
       if (!result.success) throw new Error(result.error)
       await refreshBatch(batchId)
       setSelectedCandidateIds({})
+      setSelectedVersionIds({})
       toast({ title: "Ehdotukset hyväksytty", description: `${result.acceptedCount} korttia tai yksikköä hyväksytty. Voit nyt lisätä ne kokoelmaan.` })
     } catch (error) {
       toast({ title: "Massahyväksyntä epäonnistui", description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
