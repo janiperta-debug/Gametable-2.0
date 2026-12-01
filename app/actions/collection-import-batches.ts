@@ -315,8 +315,6 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
     : [{ host: "https://rpggeek.com", source: "rpggeek" as const }, { host: "https://boardgamegeek.com", source: "rpggeek" as const }]
   const headers: Record<string, string> = { Accept: "application/xml, text/xml, */*" }
   if (process.env.BGG_API_TOKEN) headers.Authorization = `Bearer ${process.env.BGG_API_TOKEN}`
-  const headers: Record<string, string> = { Accept: "application/xml, text/xml, */*" }
-  if (process.env.BGG_API_TOKEN) headers.Authorization = `Bearer ${process.env.BGG_API_TOKEN}`
   // Targeted diagnostic for the Trouble/Kimble family; no search-result behavior changes.
   if (category === "board_game" && query.trim().toLowerCase() === "kimble") {
     await logBggVersionDiagnostic(1410, headers)
