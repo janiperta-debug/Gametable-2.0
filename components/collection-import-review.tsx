@@ -276,7 +276,7 @@ export function CollectionImportReview({
       const savedId = (item as any).selected_candidate_id as string | undefined
       const chosenId = selectedCandidateIds[item.id] ?? savedId ?? itemCandidates[0].id
       return itemCandidates.some((candidate) => candidate.id === chosenId)
-        ? [{ itemId: item.id, candidateId: chosenId, versionId: selectedVersionIds[item.id] || (item as any).selected_version_id || null }]
+        ? [{ itemId: item.id, candidateId: chosenId, versionId: Object.prototype.hasOwnProperty.call(selectedVersionIds, item.id) ? (selectedVersionIds[item.id] || null) : ((item as any).selected_version_id || null) }]
         : []
     })
     if (!selections.length) return
@@ -402,7 +402,7 @@ export function CollectionImportReview({
               const savedCandidateId = (item as any).selected_candidate_id as string | undefined
               const selectedCandidateId = selectedCandidateIds[item.id] ?? savedCandidateId
               const chosen = itemCandidates.find((candidate) => candidate.id === selectedCandidateId) ?? itemCandidates[0]
-              const hasUnconfirmedSelection = (!!selectedCandidateIds[item.id] && selectedCandidateIds[item.id] !== savedCandidateId) || (!!selectedVersionIds[item.id] && selectedVersionIds[item.id] !== (item as any).selected_version_id)
+              const hasUnconfirmedSelection = (!!selectedCandidateIds[item.id] && selectedCandidateIds[item.id] !== savedCandidateId) || (Object.prototype.hasOwnProperty.call(selectedVersionIds, item.id) && selectedVersionIds[item.id] !== ((item as any).selected_version_id ?? ""))
               const locked = item.status === "imported" || item.status === "rejected"
               return (
                 <div key={item.id} className="rounded-lg border border-accent-gold/20 bg-background/40 p-3 space-y-3">
