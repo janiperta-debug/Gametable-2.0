@@ -275,62 +275,8 @@ async function fetchExternalXml(url: string, headers: Record<string, string>): P
   return response!
 }
 
-type ExternalGameResult = { id: number; name: string; year: number | null; thumbnail: string | null; source: "bgg" | "rpggeek" }
-
-async function logBggVersionDiagnostic(gameId: number, headers: Record<string, string>) {
-  const response = await fetchExternalXml(`https://boardgamegeek.com/xmlapi2/thing?id=${gameId}&versions=1`, headers)
-  if (!response.ok) {
-    console.info("[BGG versions test] request failed", { gameId, status: response.status })
-    return
-  }
-  const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" })
-  const parsed = parser.parse(await response.text())
-  const rawItem = parsed?.items?.item
-  const item = Array.isArray(rawItem) ? rawItem[0] : rawItem
-  const rawVersions = item?.versions?.item
-  const versions = rawVersions ? (Array.isArray(rawVersions) ? rawVersions : [rawVersions]) : []
-  const compactVersions = versions.map((version: Record<string, unknown>) => {
-    const names = Array.isArray(version.name) ? version.name : version.name ? [version.name] : []
-    const links = Array.isArray(version.link) ? version.link : version.link ? [version.link] : []
-    const nameText = names.map((name: Record<string, unknown>) => String(name["@_value"] ?? "")).filter(Boolean).join(" / ")
-    const publishers = links.filter((link: Record<string, unknown>) => link["@_type"] === "boardgamepublisher").map((link: Record<string, unknown>) => String(link["@_value"] ?? "")).filter(Boolean)
-    const languages = links.filter((link: Record<string, unknown>) => link["@_type"] === "language").map((link: Record<string, unknown>) => String(link["@_value"] ?? "")).filter(Boolean)
-    return {
-      id: String(version["@_id"] ?? ""),
-      name: nameText,
-      year: String((version.yearpublished as Record<string, unknown> | undefined)?.["@_value"] ?? ""),
-      publishers: publishers.join(", "),
-      languages: languages.join(", "),
-      thumbnail: typeof version.thumbnail === "string" ? version.thumbnail : null,
-      image: typeof version.image === "string" ? version.image : null,
-    }
-  })
-  console.info("[BGG versions test] summary", { gameId, versionCount: versions.length })
-  for (let offset = 0; offset < compactVersions.length; offset += 20) {
-    console.info("[BGG versions test] version batch", {
-      gameId,
-      offset,
-      versions: compactVersions.slice(offset, offset + 20).map((version: { id: string; name: string; year: string; publishers: string; languages: string }) => ({
-        id: version.id,
-        name: version.name,
-        year: version.year,
-        publishers: version.publishers,
-        languages: version.languages,
-      })),
-    })
-  }
-  console.info("[BGG versions test] Kimble-related versions", compactVersions.filter((version: { name: string }) => /kimble/i.test(version.name)))
-
-  // Version IDs are not standalone thing IDs; their cover images are embedded in the versions=1 payload.
-  const candidateIds = new Set(["175814", "537520", "558887"])
-  console.info("[BGG versions test] Finnish candidate covers", versions
-    .filter((version: Record<string, unknown>) => candidateIds.has(String(version["@_id"])))
-    .map((version: Record<string, unknown>) => ({
-      id: version["@_id"],
-      thumbnail: version.thumbnail ?? null,
-      image: version.image ?? null,
-    })))
-}
+type ExternalGameVersion = { id: string; name: string; year: number | null; publisher: string | null; language: string | null; thumbnail: string | null; image: string | null }
+type ExternalGameResult = { id: number; name: string; year: number | null; thumbnail: string | null; source: "bgg" | "rpggeek"; versions?: ExternalGameVersion[] }
 
 async function searchExternalGameCatalog(category: "board_game" | "rpg", query: string): Promise<ExternalGameResult[]> {
   const hosts = category === "board_game"
@@ -392,6 +338,52 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
       for (const entry of group) entry.thumbnail = byId.get(entry.id) ?? null
     } catch (error) {
       console.warn(`External ${source} thumbnail lookup failed`, error)
+    }
+  }
+  // BGG exposes edition records, publishers, languages and cover art in one
+  // versions=1 request. Fetch versions for all returned base games in batches.
+  if (category === "board_game" && found.length) {
+    for (let offset = 0; offset < found.length; offset += 20) {
+      const group = found.slice(offset, offset + 20).filter((entry) => entry.source === "bgg")
+      if (!group.length) continue
+      try {
+        const response = await fetchExternalXml(
+          `https://boardgamegeek.com/xmlapi2/thing?id=${group.map((entry) => entry.id).join(",")}&versions=1`,
+          headers,
+        )
+        if (!response.ok) continue
+        const parsed = parser.parse(await response.text())
+        const rawItems = parsed?.items?.item
+        const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
+        const versionsByGame = new Map<number, ExternalGameVersion[]>()
+        for (const gameItem of items) {
+          const gameId = Number(gameItem["@_id"])
+          const rawVersions = gameItem?.versions?.item
+          const versions = rawVersions ? (Array.isArray(rawVersions) ? rawVersions : [rawVersions]) : []
+          const normalized = versions.flatMap((version: Record<string, any>) => {
+            const id = String(version["@_id"] ?? "")
+            if (!/^\\d+$/.test(id)) return []
+            const names = Array.isArray(version.name) ? version.name : version.name ? [version.name] : []
+            const name = names.map((entry: Record<string, unknown>) => String(entry["@_value"] ?? "")).filter(Boolean).join(" / ")
+            const links = Array.isArray(version.link) ? version.link : version.link ? [version.link] : []
+            const publishers = links.filter((link: Record<string, unknown>) => link["@_type"] === "boardgamepublisher").map((link: Record<string, unknown>) => String(link["@_value"] ?? "")).filter(Boolean)
+            const languages = links.filter((link: Record<string, unknown>) => link["@_type"] === "language").map((link: Record<string, unknown>) => String(link["@_value"] ?? "")).filter(Boolean)
+            const year = Number(version.yearpublished?.["@_value"])
+            return [{
+              id, name: name || "Tuntematon painos",
+              year: Number.isFinite(year) && year > 0 ? year : null,
+              publisher: publishers.join(", ") || null,
+              language: languages.join(", ") || null,
+              thumbnail: typeof version.thumbnail === "string" ? version.thumbnail : null,
+              image: typeof version.image === "string" ? version.image : null,
+            }]
+          })
+          if (Number.isSafeInteger(gameId)) versionsByGame.set(gameId, normalized)
+        }
+        for (const entry of group) entry.versions = versionsByGame.get(entry.id) ?? []
+      } catch (error) {
+        console.warn("BGG version lookup failed", error)
+      }
     }
   }
   return found
@@ -689,6 +681,7 @@ export async function searchCollectionImportItem(input: { itemId: string; search
       matches.push({ id: catalogId, name: result.name, extra: {
         year: result.year, imageUrl: result.thumbnail, thumbnailUrl: result.thumbnail,
         bggId: category === "board_game" ? result.id : null,
+        versions: category === "board_game" ? (result.versions ?? []) : [],
         externalSource: category === "rpg" ? result.source : null,
         externalId: category === "rpg" ? String(result.id) : null,
         sourceUrl: `https://${result.source}.com/boardgame/${result.id}`,
