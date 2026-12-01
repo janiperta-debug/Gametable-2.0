@@ -306,6 +306,19 @@ async function logBggVersionDiagnostic(gameId: number, headers: Record<string, s
     }
   })
   console.info("[BGG versions test] summary", { gameId, versionCount: versions.length })
+  for (let offset = 0; offset < compactVersions.length; offset += 20) {
+    console.info("[BGG versions test] version batch", {
+      gameId,
+      offset,
+      versions: compactVersions.slice(offset, offset + 20).map((version: { id: string; name: string; year: string; publishers: string; languages: string }) => ({
+        id: version.id,
+        name: version.name,
+        year: version.year,
+        publishers: version.publishers,
+        languages: version.languages,
+      })),
+    })
+  }
   console.info("[BGG versions test] Kimble-related versions", compactVersions.filter((version: { name: string }) => /kimble/i.test(version.name)))
 
 }
