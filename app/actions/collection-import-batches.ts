@@ -291,10 +291,6 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
     : [{ host: "https://rpggeek.com", source: "rpggeek" as const }, { host: "https://boardgamegeek.com", source: "rpggeek" as const }]
   const headers: Record<string, string> = { Accept: "application/xml, text/xml, */*" }
   if (process.env.BGG_API_TOKEN) headers.Authorization = `Bearer ${process.env.BGG_API_TOKEN}`
-  // Targeted diagnostic for the Trouble/Kimble family; no search-result behavior changes.
-  if (category === "board_game" && query.trim().toLowerCase() === "kimble") {
-    await logBggVersionDiagnostic(1410, headers)
-  }
   const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" })
   const results = new Map<string, ExternalGameResult>()
   for (const { host, source } of hosts) {
@@ -324,7 +320,8 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
       console.warn(`External ${source} import search failed`, error)
     }
   }
-  const found = Array.from(results.values()).slice(0, 30)
+  // Keep the full exact + broad result set until edition-aware relevance ranking is complete.
+  const found = Array.from(results.values())
   // Retrieve cover thumbnails in one bounded detail request.
   for (let offset = 0; offset < found.length; offset += 20) {
     const group = found.slice(offset, offset + 20)
@@ -759,8 +756,36 @@ export async function searchCollectionImportItem(input: { itemId: string; search
     }
   }
 
-  const ranked = matches.map((match) => ({ ...match, ...scoreCatalogMatch(searchName, match.name) }))
-    .filter((match) => match.score >= 0.25).sort((x, y) => y.score - x.score || x.name.localeCompare(y.name)).slice(0, 8)
+  const ranked = matches.map((match) => {
+    const baseScore = scoreCatalogMatch(searchName, match.name)
+    if (batch.category !== "board_game") return { ...match, ...baseScore }
+
+    const versions = Array.isArray(match.extra.versions) ? match.extra.versions as ExternalGameVersion[] : []
+    const versionMatches = versions
+      .map((version) => ({ version, ...scoreCatalogMatch(searchName, version.name) }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score)
+    const bestVersion = versionMatches[0]
+
+    // A precise BGG edition-name match outranks a weak/non-match against
+    // the international base-game title (e.g. Finnish Kimble under Trouble).
+    if (bestVersion && bestVersion.score >= Math.max(0.72, baseScore.score)) {
+      return {
+        ...match,
+        score: Math.min(1, bestVersion.score),
+        reasons: ["BGG edition name match", ...bestVersion.reasons],
+        extra: {
+          ...match.extra,
+          matchedVersionId: bestVersion.version.id,
+          matchedVersionName: bestVersion.version.name,
+        },
+      }
+    }
+    return { ...match, ...baseScore }
+  })
+    .filter((match) => match.score >= 0.25)
+    .sort((x, y) => y.score - x.score || x.name.localeCompare(y.name))
+    .slice(0, 8)
 
   const { error: deleteError } = await db.from("collection_import_candidates").delete().eq("item_id", item.id)
   if (deleteError) return { success: false as const, error: deleteError.message }
