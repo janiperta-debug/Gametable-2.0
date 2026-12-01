@@ -1314,11 +1314,36 @@ export async function processCollectionImportBatch(batchId: string) {
         }
 
       } else if (category === "board_game" || category === "rpg") {
-        const { data: games, error: gamesError } = await db.from("games")
+        const productData = parsed as { searchTerms?: string[]; alternateNames?: string[]; publisher?: string | null; edition?: string | null; year?: number | null; language?: string | null }
+        const productTerms = Array.from(new Set([name, ...(productData.searchTerms ?? []), ...(productData.alternateNames ?? [])]
+          .filter((term): term is string => typeof term === "string" && term.trim().length > 1)
+          .map((term) => term.trim().slice(0, 120)))).slice(0, 5)
+        const localResults = await Promise.all(productTerms.map((term) => db.from("games")
           .select("id, bgg_id, name, year, image_url, thumbnail_url")
-          .eq("category", category).ilike("name", `%${name}%`).limit(30)
-        if (gamesError) throw new Error(gamesError.message)
-        const gameIds = (games ?? []).map((game) => game.id)
+          .eq("category", category).ilike("name", `%${term}%`).limit(30)))
+        const failedLocal = localResults.find((result) => result.error)
+        if (failedLocal?.error) throw new Error(failedLocal.error.message)
+        const games = Array.from(new Map(localResults.flatMap((result) => result.data ?? []).map((game) => [game.id, game])).values())
+        const externalMap = new Map<string, ExternalGameResult>()
+        for (const term of productTerms) {
+          const externalGames = await searchExternalGameCatalog(category, term)
+          for (const game of externalGames) externalMap.set(`${game.source}:${game.id}`, game)
+        }
+        for (const externalGame of externalMap.values()) {
+          const catalogId = await ensureExternalGameInCatalog(db, category, externalGame)
+          if (catalogId && !games.some((game) => game.id === catalogId)) {
+            games.push({ id: catalogId, bgg_id: category === "board_game" ? externalGame.id : null, name: externalGame.name, year: externalGame.year, image_url: externalGame.thumbnail, thumbnail_url: externalGame.thumbnail } as any)
+          }
+          if (catalogId) matches.push({ id: catalogId, name: externalGame.name, extra: {
+            year: externalGame.year, imageUrl: externalGame.thumbnail, thumbnailUrl: externalGame.thumbnail,
+            bggId: category === "board_game" ? externalGame.id : null,
+            versions: category === "board_game" ? (externalGame.versions ?? []) : [],
+            externalSource: category === "rpg" ? externalGame.source : null,
+            externalId: category === "rpg" ? String(externalGame.id) : null,
+            sourceUrl: `https://${externalGame.source}.com/boardgame/${externalGame.id}`,
+          } })
+        }
+        const gameIds = games.map((game) => game.id)
         const [externalResult, detailsResult] = category === "rpg" && gameIds.length
           ? await Promise.all([
               db.from("game_external_ids").select("game_id, source, external_id, source_url").in("game_id", gameIds),
@@ -1327,10 +1352,10 @@ export async function processCollectionImportBatch(batchId: string) {
           : [{ data: [], error: null }, { data: [], error: null }]
         if (externalResult.error) throw new Error(externalResult.error.message)
         if (detailsResult.error) throw new Error(detailsResult.error.message)
-        matches = (games ?? []).map((game) => {
+        for (const game of games) {
           const external = (externalResult.data ?? []).find((row: any) => row.game_id === game.id)
           const details = (detailsResult.data ?? []).find((row: any) => row.game_id === game.id) ?? null
-          return {
+          if (!matches.some((match) => match.id === game.id)) matches.push({
             id: game.id, name: game.name,
             extra: {
               year: game.year, imageUrl: game.image_url, thumbnailUrl: game.thumbnail_url,
@@ -1340,8 +1365,8 @@ export async function processCollectionImportBatch(batchId: string) {
               sourceUrl: external?.source_url ?? null,
               productDetails: details,
             },
-          }
-        })
+          })
+        }
       } else {
         const unitSelect = "id, name, unit_type, base_points, model_count_min, model_count_max, image_url, image_source_url, faction:mini_factions!inner(id, name, system:mini_systems!inner(id, name, code, edition))"
         const systemCode = String((batch.source_metadata as Record<string, unknown> | null)?.systemCode ?? "wh40k")
@@ -1379,11 +1404,26 @@ export async function processCollectionImportBatch(batchId: string) {
         })
       }
 
-      const ranked = matches
-        .map((match) => ({ ...match, ...scoreCatalogMatch(name, match.name) }))
-        .filter((match) => match.score >= 0.5)
+      const candidateSearchTerms = category === "board_game" || category === "rpg"
+        ? Array.from(new Set([name, ...(((parsed as any).searchTerms ?? []) as string[]), ...(((parsed as any).alternateNames ?? []) as string[])]))
+        : [name]
+      const ranked = matches.map((match) => {
+        const base = candidateSearchTerms.map((term) => scoreCatalogMatch(term, match.name))
+          .sort((a, b) => b.score - a.score)[0] ?? scoreCatalogMatch(name, match.name)
+        if (category !== "board_game") return { ...match, ...base }
+        const versionMatches = (Array.isArray(match.extra.versions) ? match.extra.versions as ExternalGameVersion[] : [])
+          .flatMap((version) => candidateSearchTerms.map((term) => ({ version, ...scoreCatalogMatch(term, version.name) })))
+          .sort((a, b) => b.score - a.score)
+        const bestVersion = versionMatches[0]
+        if (bestVersion && bestVersion.score >= Math.max(0.72, base.score)) {
+          return { ...match, score: bestVersion.score, reasons: ["BGG edition name match", ...bestVersion.reasons],
+            extra: { ...match.extra, matchedVersionId: bestVersion.version.id, matchedVersionName: bestVersion.version.name } }
+        }
+        return { ...match, ...base }
+      })
+        .filter((match) => match.score >= 0.25)
         .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-        .slice(0, 5)
+        .slice(0, 8)
 
       for (const match of ranked) {
         candidateRows.push({
