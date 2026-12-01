@@ -289,24 +289,25 @@ async function logBggVersionDiagnostic(gameId: number, headers: Record<string, s
   const item = Array.isArray(rawItem) ? rawItem[0] : rawItem
   const rawVersions = item?.versions?.item
   const versions = rawVersions ? (Array.isArray(rawVersions) ? rawVersions : [rawVersions]) : []
-  console.info("[BGG versions test] response", {
-    gameId,
-    versionCount: versions.length,
-    versions: versions.slice(0, 40).map((version: Record<string, unknown>) => {
-      const names = Array.isArray(version.name) ? version.name : version.name ? [version.name] : []
-      const links = Array.isArray(version.link) ? version.link : version.link ? [version.link] : []
-      return {
-        id: version["@_id"],
-        names: names.map((name: Record<string, unknown>) => ({ type: name["@_type"], value: name["@_value"] })),
-        yearPublished: version.yearpublished,
-        publishers: links.filter((link: Record<string, unknown>) => link["@_type"] === "boardgamepublisher").map((link: Record<string, unknown>) => link["@_value"]),
-        languages: links.filter((link: Record<string, unknown>) => link["@_type"] === "language").map((link: Record<string, unknown>) => link["@_value"]),
-        productCodes: links.filter((link: Record<string, unknown>) => link["@_type"] === "productcode").map((link: Record<string, unknown>) => link["@_value"]),
-        thumbnail: version.thumbnail ?? null,
-        image: version.image ?? null,
-      }
-    }),
+  const compactVersions = versions.map((version: Record<string, unknown>) => {
+    const names = Array.isArray(version.name) ? version.name : version.name ? [version.name] : []
+    const links = Array.isArray(version.link) ? version.link : version.link ? [version.link] : []
+    const nameText = names.map((name: Record<string, unknown>) => String(name["@_value"] ?? "")).filter(Boolean).join(" / ")
+    const publishers = links.filter((link: Record<string, unknown>) => link["@_type"] === "boardgamepublisher").map((link: Record<string, unknown>) => String(link["@_value"] ?? "")).filter(Boolean)
+    const languages = links.filter((link: Record<string, unknown>) => link["@_type"] === "language").map((link: Record<string, unknown>) => String(link["@_value"] ?? "")).filter(Boolean)
+    return {
+      id: String(version["@_id"] ?? ""),
+      name: nameText,
+      year: String((version.yearpublished as Record<string, unknown> | undefined)?.["@_value"] ?? ""),
+      publishers: publishers.join(", "),
+      languages: languages.join(", "),
+      thumbnail: typeof version.thumbnail === "string" ? version.thumbnail : null,
+      image: typeof version.image === "string" ? version.image : null,
+    }
   })
+  console.info("[BGG versions test] summary", { gameId, versionCount: versions.length })
+  console.info("[BGG versions test] Kimble-related versions", compactVersions.filter((version: { name: string }) => /kimble/i.test(version.name)))
+
 }
 
 async function searchExternalGameCatalog(category: "board_game" | "rpg", query: string): Promise<ExternalGameResult[]> {
