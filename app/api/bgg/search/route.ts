@@ -105,6 +105,7 @@ type ThingMeta = {
   primaryName: string | null
   alternateNames: string[]
   baseGame: { bggId: number; name: string } | null
+  versionNames: string[]
 }
 
 async function fetchThingMeta(
@@ -117,7 +118,7 @@ async function fetchThingMeta(
 
   try {
     const idsParam = ids.join(',')
-    const detailsUrl = `https://boardgamegeek.com/xmlapi2/thing?id=${idsParam}`
+    const detailsUrl = `https://boardgamegeek.com/xmlapi2/thing?id=${idsParam}&versions=1`
     
     await waitForBggRateLimit()
     const response = await fetch(detailsUrl, { headers, cache: 'no-store', signal: AbortSignal.timeout(15000) })
@@ -176,7 +177,14 @@ async function fetchThingMeta(
         }
       }
 
-      metaMap.set(id, { thumbnail, type, primaryName, alternateNames, baseGame })
+      const rawVersions = item?.versions?.item
+      const versionItems = rawVersions ? (Array.isArray(rawVersions) ? rawVersions : [rawVersions]) : []
+      const versionNames = versionItems.flatMap((version: Record<string, any>) => {
+        const rawNames = Array.isArray(version.name) ? version.name : version.name ? [version.name] : []
+        return rawNames.map((entry: Record<string, unknown>) => String(entry['@_value'] || '')).filter(Boolean)
+      })
+
+      metaMap.set(id, { thumbnail, type, primaryName, alternateNames, baseGame, versionNames })
     }
   } catch (error) {
     console.error("BGG thing batch fetch error:", error)
@@ -185,48 +193,6 @@ async function fetchThingMeta(
   return metaMap
 }
 
-async function fetchBggVersionDiagnostics(
-  gameId: number,
-  headers: Record<string, string>
-): Promise<void> {
-  const url = `https://boardgamegeek.com/xmlapi2/thing?id=${gameId}&versions=1`
-  const response = await fetchBggXml(url, headers, `versions-diagnostic-${gameId}`)
-  const xmlText = response.ok ? await response.text() : ''
-
-  if (!response.ok || !xmlText) {
-    console.info('[BGG versions diagnostic] request unavailable', {
-      gameId,
-      status: response.status,
-      bodyLength: xmlText.length,
-    })
-    return
-  }
-
-  const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' })
-  const parsed = parser.parse(xmlText)
-  const rawItem = parsed.items?.item
-  const item = Array.isArray(rawItem) ? rawItem[0] : rawItem
-  const rawVersions = item?.versions?.item
-  const versions = rawVersions ? (Array.isArray(rawVersions) ? rawVersions : [rawVersions]) : []
-
-  console.info('[BGG versions diagnostic] parsed versions', {
-    gameId,
-    versionCount: versions.length,
-    versions: versions.slice(0, 30).map((version: Record<string, unknown>) => {
-      const names = Array.isArray(version.name) ? version.name : version.name ? [version.name] : []
-      const links = Array.isArray(version.link) ? version.link : version.link ? [version.link] : []
-      return {
-        id: version['@_id'],
-        names: names.map((name: Record<string, unknown>) => ({ type: name['@_type'], value: name['@_value'] })),
-        yearPublished: version.yearpublished,
-        publishers: links.filter((link: Record<string, unknown>) => link['@_type'] === 'boardgamepublisher').map((link: Record<string, unknown>) => link['@_value']),
-        languages: links.filter((link: Record<string, unknown>) => link['@_type'] === 'language').map((link: Record<string, unknown>) => link['@_value']),
-        thumbnail: version.thumbnail ?? null,
-        image: version.image ?? null,
-      }
-    }),
-  })
-}
 
 async function searchCatalog(query: string): Promise<CatalogGame[]> {
   try {
@@ -284,7 +250,7 @@ function normalizeSearchText(value: string): string {
 
 function getSearchRelevance(result: SearchResult, meta: ThingMeta | undefined, query: string): number {
   const normalizedQuery = normalizeSearchText(query)
-  const names = [result.name, meta?.primaryName, ...(meta?.alternateNames ?? [])]
+  const names = [result.name, meta?.primaryName, ...(meta?.alternateNames ?? []), ...(meta?.versionNames ?? [])]
     .filter((name): name is string => Boolean(name))
     .map(normalizeSearchText)
   if (names.some(name => name === normalizedQuery)) return 0
@@ -355,11 +321,6 @@ export async function GET(request: NextRequest) {
 
     if (merged.length === 0) {
       return NextResponse.json({ results: [] })
-    }
-
-    // One-off diagnostic for the known Trouble/Kimble family; does not change results or stored data.
-    if (normalizeSearchText(query) === 'kimble') {
-      await fetchBggVersionDiagnostics(1410, headers)
     }
 
     // Enrich every unique candidate before ranking so local catalog order cannot
