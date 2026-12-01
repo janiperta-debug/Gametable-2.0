@@ -60,6 +60,7 @@ export function CollectionImportReview({
   const [analysisError, setAnalysisError] = useState<string | null>(null)
   const [searchTerms, setSearchTerms] = useState<Record<string, string>>({})
   const [selectedCandidateIds, setSelectedCandidateIds] = useState<Record<string, string>>({})
+  const [selectedVersionIds, setSelectedVersionIds] = useState<Record<string, string>>({})
   const { toast } = useToast()
 
   const candidatesByItem = useMemo(() => {
@@ -235,7 +236,7 @@ export function CollectionImportReview({
   const handleDecision = async (itemId: string, decision: "accept" | "reject", candidateId?: string) => {
     setBusy(true)
     try {
-      const result = await reviewCollectionImportItem({ itemId, decision, candidateId })
+      const result = await reviewCollectionImportItem({ itemId, decision, candidateId, versionId: selectedVersionIds[itemId] || null })
       if (!result.success) throw new Error(result.error)
       if (decision === "accept") setSelectedCandidateIds((current) => { const next = { ...current }; delete next[itemId]; return next })
       if (batchId) await refreshBatch(batchId)
@@ -400,7 +401,7 @@ export function CollectionImportReview({
               const savedCandidateId = (item as any).selected_candidate_id as string | undefined
               const selectedCandidateId = selectedCandidateIds[item.id] ?? savedCandidateId
               const chosen = itemCandidates.find((candidate) => candidate.id === selectedCandidateId) ?? itemCandidates[0]
-              const hasUnconfirmedSelection = !!selectedCandidateIds[item.id] && selectedCandidateIds[item.id] !== savedCandidateId
+              const hasUnconfirmedSelection = (!!selectedCandidateIds[item.id] && selectedCandidateIds[item.id] !== savedCandidateId) || (!!selectedVersionIds[item.id] && selectedVersionIds[item.id] !== (item as any).selected_version_id)
               const locked = item.status === "imported" || item.status === "rejected"
               return (
                 <div key={item.id} className="rounded-lg border border-accent-gold/20 bg-background/40 p-3 space-y-3">
@@ -463,6 +464,24 @@ export function CollectionImportReview({
                             {typeof chosen?.candidate_data.modelCountMin === "number" && typeof chosen?.candidate_data.modelCountMax === "number" ? ` · ${chosen.candidate_data.modelCountMin}–${chosen.candidate_data.modelCountMax} models` : typeof chosen?.candidate_data.modelCountMin === "number" ? ` · ${chosen.candidate_data.modelCountMin}+ models` : ""}{typeof chosen?.candidate_data.basePoints === "number" && chosen.candidate_data.basePoints > 0 ? ` · ${chosen.candidate_data.basePoints} pts` : ""}
                           </div>
                         </div>
+                      )}
+                      {category === "board_game" && Array.isArray(chosen?.candidate_data.versions) && chosen.candidate_data.versions.length > 0 && (
+                        <label className="block text-xs text-muted-foreground">
+                          Valitse omistamasi painos
+                          <select
+                            value={selectedVersionIds[item.id] ?? (item as any).selected_version_id ?? ""}
+                            disabled={locked || busy}
+                            onChange={(event) => setSelectedVersionIds((current) => ({ ...current, [item.id]: event.target.value }))}
+                            className="mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"
+                          >
+                            <option value="">En valitse painosta / peruspeli</option>
+                            {chosen.candidate_data.versions.map((version: any) => (
+                              <option key={version.id} value={version.id}>
+                                {[version.name, version.year, version.publisher, version.language].filter(Boolean).join(" · ")}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                       )}
                       {chosen?.candidate_data.imageUrl && (
                         <div className="flex items-start gap-3 rounded-md border border-accent-gold/20 bg-background/30 p-2">
