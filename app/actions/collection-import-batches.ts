@@ -277,12 +277,50 @@ async function fetchExternalXml(url: string, headers: Record<string, string>): P
 
 type ExternalGameResult = { id: number; name: string; year: number | null; thumbnail: string | null; source: "bgg" | "rpggeek" }
 
+async function logBggVersionDiagnostic(gameId: number, headers: Record<string, string>) {
+  const response = await fetchExternalXml(`https://boardgamegeek.com/xmlapi2/thing?id=${gameId}&versions=1`, headers)
+  if (!response.ok) {
+    console.info("[BGG versions test] request failed", { gameId, status: response.status })
+    return
+  }
+  const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" })
+  const parsed = parser.parse(await response.text())
+  const rawItem = parsed?.items?.item
+  const item = Array.isArray(rawItem) ? rawItem[0] : rawItem
+  const rawVersions = item?.versions?.item
+  const versions = rawVersions ? (Array.isArray(rawVersions) ? rawVersions : [rawVersions]) : []
+  console.info("[BGG versions test] response", {
+    gameId,
+    versionCount: versions.length,
+    versions: versions.slice(0, 40).map((version: Record<string, unknown>) => {
+      const names = Array.isArray(version.name) ? version.name : version.name ? [version.name] : []
+      const links = Array.isArray(version.link) ? version.link : version.link ? [version.link] : []
+      return {
+        id: version["@_id"],
+        names: names.map((name: Record<string, unknown>) => ({ type: name["@_type"], value: name["@_value"] })),
+        yearPublished: version.yearpublished,
+        publishers: links.filter((link: Record<string, unknown>) => link["@_type"] === "boardgamepublisher").map((link: Record<string, unknown>) => link["@_value"]),
+        languages: links.filter((link: Record<string, unknown>) => link["@_type"] === "language").map((link: Record<string, unknown>) => link["@_value"]),
+        productCodes: links.filter((link: Record<string, unknown>) => link["@_type"] === "productcode").map((link: Record<string, unknown>) => link["@_value"]),
+        thumbnail: version.thumbnail ?? null,
+        image: version.image ?? null,
+      }
+    }),
+  })
+}
+
 async function searchExternalGameCatalog(category: "board_game" | "rpg", query: string): Promise<ExternalGameResult[]> {
   const hosts = category === "board_game"
     ? [{ host: "https://boardgamegeek.com", source: "bgg" as const }]
     : [{ host: "https://rpggeek.com", source: "rpggeek" as const }, { host: "https://boardgamegeek.com", source: "rpggeek" as const }]
   const headers: Record<string, string> = { Accept: "application/xml, text/xml, */*" }
   if (process.env.BGG_API_TOKEN) headers.Authorization = `Bearer ${process.env.BGG_API_TOKEN}`
+  const headers: Record<string, string> = { Accept: "application/xml, text/xml, */*" }
+  if (process.env.BGG_API_TOKEN) headers.Authorization = `Bearer ${process.env.BGG_API_TOKEN}`
+  // Targeted diagnostic for the Trouble/Kimble family; no search-result behavior changes.
+  if (category === "board_game" && query.trim().toLowerCase() === "kimble") {
+    await logBggVersionDiagnostic(1410, headers)
+  }
   const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" })
   const results = new Map<string, ExternalGameResult>()
   for (const { host, source } of hosts) {
