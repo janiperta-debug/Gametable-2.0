@@ -362,7 +362,7 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
           const versions = rawVersions ? (Array.isArray(rawVersions) ? rawVersions : [rawVersions]) : []
           const normalized = versions.flatMap((version: Record<string, any>) => {
             const id = String(version["@_id"] ?? "")
-            if (!/^\\d+$/.test(id)) return []
+            if (!/^\d+$/.test(id)) return []
             const names = Array.isArray(version.name) ? version.name : version.name ? [version.name] : []
             const name = names.map((entry: Record<string, unknown>) => String(entry["@_value"] ?? "")).filter(Boolean).join(" / ")
             const links = Array.isArray(version.link) ? version.link : version.link ? [version.link] : []
