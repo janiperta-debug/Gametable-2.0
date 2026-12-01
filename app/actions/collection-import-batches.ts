@@ -303,7 +303,7 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
       : process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL
     if (appHost) {
       try {
-        const response = await fetch(`${appHost.replace(/\\/$/, "")}/api/bgg/search?query=${encodeURIComponent(query)}`, {
+        const response = await fetch(`${appHost.replace(/\/$/, "")}/api/bgg/search?query=${encodeURIComponent(query)}`, {
           headers: { Accept: "application/json" },
           cache: "no-store",
           signal: AbortSignal.timeout(30000),
