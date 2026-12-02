@@ -1,5 +1,7 @@
 import { XMLParser } from "fast-xml-parser"
 
+const BGG_API_TOKEN = process.env.BGG_API_TOKEN
+
 interface SearchResult {
   id: number
   name: string
