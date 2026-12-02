@@ -974,6 +974,7 @@ ${JSON.stringify(lines.map((line, index) => ({ index, rawText: line.rawText, nam
   })
 
   return aiEnriched
+}
 
 type ScryfallImportCard = {
   id: string
