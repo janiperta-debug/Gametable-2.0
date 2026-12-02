@@ -928,103 +928,6 @@ function parseImportLines(sourceText: string, category: CollectionImportCategory
 
 
 
-type CatalogEnrichment = {
-  alternateNames: string[]
-  searchTerms: string[]
-  publisher: string | null
-  year: number | null
-  sources: Array<{ source: "bgdb" | "tablearchive"; name: string; confidence?: string | null }>
-}
-
-function catalogText(value: unknown): string | null {
-  if (typeof value === "string" && value.trim()) return value.trim().slice(0, 180)
-  if (value && typeof value === "object") {
-    const record = value as Record<string, unknown>
-    for (const key of ["name", "value", "title", "label"]) {
-      const candidate = record[key]
-      if (typeof candidate === "string" && candidate.trim()) return candidate.trim().slice(0, 180)
-    }
-  }
-  return null
-}
-
-function catalogList(value: unknown): string[] {
-  if (!Array.isArray(value)) return []
-  return value.map(catalogText).filter((entry): entry is string => Boolean(entry)).slice(0, 12)
-}
-
-async function enrichFromPublicGameCatalogs(name: string): Promise<CatalogEnrichment> {
-  const empty: CatalogEnrichment = { alternateNames: [], searchTerms: [], publisher: null, year: null, sources: [] }
-  const requests = await Promise.allSettled([
-    fetch(`https://api.theboardgamedb.com/v1/search?q=${encodeURIComponent(name)}&limit=6`, {
-      headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(8000),
-    }),
-    fetch(`https://tablearchive.dev/v1/items?q=${encodeURIComponent(name)}&kind=board_game&limit=6`, {
-      headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(8000),
-    }),
-  ])
-
-  const alternateNames = new Set<string>()
-  const searchTerms = new Set<string>()
-  const publishers = new Set<string>()
-  const years: number[] = []
-  const sources: CatalogEnrichment["sources"] = []
-
-  for (let index = 0; index < requests.length; index++) {
-    const request = requests[index]
-    if (request.status !== "fulfilled" || !request.value.ok) continue
-    try {
-      const payload = await request.value.json()
-      const rows = index === 0
-        ? (Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.results) ? payload.results : Array.isArray(payload) ? payload : [])
-        : (Array.isArray(payload?.items) ? payload.items : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : [])
-      const source = index === 0 ? "bgdb" as const : "tablearchive" as const
-      for (const row of rows.slice(0, 6)) {
-        const record = row as Record<string, unknown>
-        const resultName = catalogText(record.name ?? record.title)
-        if (!resultName) continue
-        const aliases = [
-          ...catalogList(record.alternate_names),
-          ...catalogList(record.alternateNames),
-          ...catalogList(record.alternative_names),
-          ...catalogList(record.aliases),
-        ]
-        for (const alias of aliases) alternateNames.add(alias)
-        for (const term of [resultName, ...aliases]) searchTerms.add(term)
-
-        const creditValues = Array.isArray(record.credits) ? record.credits : []
-        for (const credit of creditValues) {
-          const creditRecord = credit && typeof credit === "object" ? credit as Record<string, unknown> : {}
-          const role = String(creditRecord.role ?? creditRecord.type ?? "").toLowerCase()
-          if (role.includes("publisher")) {
-            const publisher = catalogText(creditRecord.name ?? creditRecord.value)
-            if (publisher) publishers.add(publisher)
-          }
-        }
-        for (const publisher of [
-          catalogText(record.publisher),
-          catalogText(record.publisher_name),
-          catalogText(record.original_publisher),
-        ]) if (publisher) publishers.add(publisher)
-
-        const year = Number(record.year ?? record.year_published ?? record.yearPublished)
-        if (Number.isInteger(year) && year > 1800 && year < 2100) years.push(year)
-        sources.push({ source, name: resultName, confidence: catalogText(record.confidence) })
-      }
-    } catch (error) {
-      console.warn(`Public ${index === 0 ? "BGDB" : "TableArchive"} enrichment response could not be parsed`, error)
-    }
-  }
-
-  return {
-    alternateNames: Array.from(alternateNames).slice(0, 12),
-    searchTerms: Array.from(searchTerms).slice(0, 12),
-    publisher: publishers.values().next().value ?? null,
-    year: years[0] ?? null,
-    sources,
-  }
-}
-
 async function enrichGameProductImportLines(
   lines: ParsedImportLine[],
   category: "board_game" | "rpg",
@@ -1088,21 +991,7 @@ ${JSON.stringify(lines.map((line, index) => ({ index, rawText: line.rawText, nam
     }
   })
 
-  if (category !== "board_game") return aiEnriched
-  return Promise.all(aiEnriched.map(async (line) => {
-    const catalog = await enrichFromPublicGameCatalogs(line.name)
-    const alternateNames = Array.from(new Set([...(line.alternateNames ?? []), ...catalog.alternateNames])).slice(0, 16)
-    const searchTerms = Array.from(new Set([line.name, ...catalog.searchTerms, ...alternateNames, ...(line.searchTerms ?? [])])).slice(0, 16)
-    return {
-      ...line,
-      publisher: line.publisher ?? catalog.publisher,
-      year: line.year ?? catalog.year,
-      alternateNames,
-      searchTerms,
-      extra: [line.extra, catalog.sources.length ? `Catalog enrichment: ${catalog.sources.map((source) => source.source).join(", ")}` : null].filter(Boolean).join("; ") || null,
-    }
-  }))
-}
+  return aiEnriched
 
 type ScryfallImportCard = {
   id: string
