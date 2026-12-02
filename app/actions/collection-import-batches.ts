@@ -1092,7 +1092,7 @@ ${JSON.stringify(lines.map((line, index) => ({ index, rawText: line.rawText, nam
   return Promise.all(aiEnriched.map(async (line) => {
     const catalog = await enrichFromPublicGameCatalogs(line.name)
     const alternateNames = Array.from(new Set([...(line.alternateNames ?? []), ...catalog.alternateNames])).slice(0, 16)
-    const searchTerms = Array.from(new Set([...(line.searchTerms ?? [line.name]), ...catalog.searchTerms, ...alternateNames])).slice(0, 16)
+    const searchTerms = Array.from(new Set([line.name, ...catalog.searchTerms, ...alternateNames, ...(line.searchTerms ?? [])])).slice(0, 16)
     return {
       ...line,
       publisher: line.publisher ?? catalog.publisher,
