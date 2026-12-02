@@ -1102,6 +1102,7 @@ ${JSON.stringify(lines.map((line, index) => ({ index, rawText: line.rawText, nam
       extra: [line.extra, catalog.sources.length ? `Catalog enrichment: ${catalog.sources.map((source) => source.source).join(", ")}` : null].filter(Boolean).join("; ") || null,
     }
   }))
+}
 
 type ScryfallImportCard = {
   id: string
