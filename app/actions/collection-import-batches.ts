@@ -341,26 +341,29 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
   }
   // Keep the full exact + broad result set until edition-aware relevance ranking is complete.
   const found = Array.from(results.values())
-  // Retrieve cover thumbnails in one bounded detail request.
-  for (let offset = 0; offset < found.length; offset += 20) {
-    const group = found.slice(offset, offset + 20)
-    const source = group[0]?.source
-    const host = source === "bgg" ? "https://boardgamegeek.com" : "https://rpggeek.com"
-    try {
-      const response = await fetch(`${host}/xmlapi2/thing?id=${group.map((entry) => entry.id).join(",")}`, { headers, cache: "no-store", signal: AbortSignal.timeout(12000) })
-      if (!response.ok) continue
-      const parsed = parser.parse(await response.text())
-      const raw = parsed?.items?.item
-      const items = Array.isArray(raw) ? raw : raw ? [raw] : []
-      const byId = new Map<number, string>()
-      for (const item of items) {
-        const id = Number(item["@_id"])
-        const image = typeof item.thumbnail === "string" ? item.thumbnail : typeof item.image === "string" ? item.image : null
-        if (image) byId.set(id, image)
+  // The shared board-game search already returns BGG thumbnails.
+  // RPG imports still need their own thumbnail lookup.
+  if (category !== "board_game") {
+    for (let offset = 0; offset < found.length; offset += 20) {
+      const group = found.slice(offset, offset + 20)
+      const source = group[0]?.source
+      const host = source === "bgg" ? "https://boardgamegeek.com" : "https://rpggeek.com"
+      try {
+        const response = await fetch(`${host}/xmlapi2/thing?id=${group.map((entry) => entry.id).join(",")}`, { headers, cache: "no-store", signal: AbortSignal.timeout(12000) })
+        if (!response.ok) continue
+        const parsed = parser.parse(await response.text())
+        const raw = parsed?.items?.item
+        const items = Array.isArray(raw) ? raw : raw ? [raw] : []
+        const byId = new Map<number, string>()
+        for (const item of items) {
+          const id = Number(item["@_id"])
+          const image = typeof item.thumbnail === "string" ? item.thumbnail : typeof item.image === "string" ? item.image : null
+          if (image) byId.set(id, image)
+        }
+        for (const entry of group) entry.thumbnail = byId.get(entry.id) ?? null
+      } catch (error) {
+        console.warn(`External ${source} thumbnail lookup failed`, error)
       }
-      for (const entry of group) entry.thumbnail = byId.get(entry.id) ?? null
-    } catch (error) {
-      console.warn(`External ${source} thumbnail lookup failed`, error)
     }
   }
   // BGG exposes edition records, publishers, languages and cover art in one
