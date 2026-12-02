@@ -1,4 +1,5 @@
 "use server"
+import { searchBggGames } from '@/lib/bgg/search'
 
 import { createClient } from "@/lib/supabase/server"
 import { createServiceClient } from "@/lib/supabase/service"
@@ -294,46 +295,24 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
   const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" })
   const results = new Map<string, ExternalGameResult>()
 
-  // Board-game import must use the exact same BGG candidate discovery and
-  // relevance ordering as the normal collection search. That route enriches
-  // candidates with edition names before ranking (e.g. Trouble via Kimble).
+  // Board-game import calls the same shared search implementation as the
+  // public BGG search route. No self-HTTP request or duplicate fallback search.
   if (category === "board_game") {
-    // Prefer the public production domain. VERCEL_URL can point to a
-    // deployment-protected hostname, which returns 401 to server-side fetches.
-    const appHost = process.env.NEXT_PUBLIC_SITE_URL
-      || process.env.NEXT_PUBLIC_APP_URL
-      || (process.env.VERCEL_ENV === "production" ? "https://www.gametable.fi" : null)
-      || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null)
-    if (appHost) {
-      try {
-        const response = await fetch(`${appHost.replace(/\/$/, "")}/api/bgg/search?query=${encodeURIComponent(query)}`, {
-          headers: { Accept: "application/json" },
-          cache: "no-store",
-          signal: AbortSignal.timeout(30000),
-        })
-        if (response.ok) {
-          const payload = await response.json()
-          for (const item of Array.isArray(payload?.results) ? payload.results : []) {
-            const id = Number(item.id)
-            const name = String(item.name ?? "").trim()
-            if (!Number.isSafeInteger(id) || id <= 0 || !name) continue
-            results.set(`bgg:${id}`, {
-              id, name,
-              year: Number.isFinite(Number(item.yearPublished)) ? Number(item.yearPublished) : null,
-              thumbnail: typeof item.thumbnail === "string" ? item.thumbnail : null,
-              source: "bgg",
-            })
-          }
-        } else {
-          console.warn("Shared BGG search route failed; falling back to direct BGG search", response.status)
-        }
-      } catch (error) {
-        console.warn("Shared BGG search route unavailable; falling back to direct BGG search", error)
-      }
+    const sharedResults = await searchBggGames(query)
+    for (const item of sharedResults) {
+      const id = Number(item.id)
+      const name = String(item.name ?? "").trim()
+      if (!Number.isSafeInteger(id) || id <= 0 || !name) continue
+      results.set(`bgg:${id}`, {
+        id, name,
+        year: Number.isFinite(Number(item.yearPublished)) ? Number(item.yearPublished) : null,
+        thumbnail: typeof item.thumbnail === "string" ? item.thumbnail : null,
+        source: "bgg",
+      })
     }
   }
 
-  for (const { host, source } of (category === "board_game" && results.size ? [] : hosts)) {
+  for (const { host, source } of (category === "board_game" || results.size ? [] : hosts)) {
     try {
       const baseUrl = `${host}/xmlapi2/search?query=${encodeURIComponent(query)}&type=${category === "board_game" ? "boardgame" : "rpgitem"}`
       const responses = await Promise.all([
