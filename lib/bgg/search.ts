@@ -1,4 +1,5 @@
 import { XMLParser } from "fast-xml-parser"
+import { createClient } from "@/lib/supabase/server"
 
 const BGG_API_TOKEN = process.env.BGG_API_TOKEN
 
@@ -14,6 +15,27 @@ interface CatalogGame {
   name: string
   year: number | null
   thumbnail_url: string | null
+}
+
+async function searchCatalog(query: string): Promise<CatalogGame[]> {
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from("games")
+      .select("bgg_id, name, year, thumbnail_url")
+      .eq("category", "board_game")
+      .not("bgg_id", "is", null)
+      .ilike("name", `%${query.trim()}%`)
+      .limit(20)
+    if (error) {
+      console.error("Catalog board game search failed:", error)
+      return []
+    }
+    return (data ?? []) as CatalogGame[]
+  } catch (error) {
+    console.error("Catalog board game search error:", error)
+    return []
+  }
 }
 
 const BGG_MIN_REQUEST_INTERVAL_MS = 5000
@@ -242,8 +264,6 @@ export async function searchBggGames(query: string): Promise<SearchResult[]> {
   if (BGG_API_TOKEN) {
     headers['Authorization'] = `Bearer ${BGG_API_TOKEN}`
   }
-
-  let catalogResults: CatalogGame[] = []
 
   try {
     console.info('[BGG search diagnostic] request received', { query: query.trim() })
