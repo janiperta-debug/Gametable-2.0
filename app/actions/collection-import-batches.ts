@@ -295,32 +295,14 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
   const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" })
   const results = new Map<string, ExternalGameResult>()
 
-  // Board-game import calls the same shared search implementation as the
-  // public BGG search route. No self-HTTP request or duplicate fallback search.
-  if (category === "board_game") {
-    const sharedResults = await searchBggGames(query)
-    for (const item of sharedResults) {
-      const id = Number(item.id)
-      const name = String(item.name ?? "").trim()
-      if (!Number.isSafeInteger(id) || id <= 0 || !name) continue
-      results.set(`bgg:${id}`, {
-        id, name,
-        year: Number.isFinite(Number(item.yearPublished)) ? Number(item.yearPublished) : null,
-        thumbnail: typeof item.thumbnail === "string" ? item.thumbnail : null,
-        source: "bgg",
-      })
-    }
-  }
-
-  for (const { host, source } of (category === "board_game" || results.size ? [] : hosts)) {
+  // A text-list import needs one direct BGG search per title. Avoid the
+  // heavier shared UI search here (exact + broad + metadata requests); edition
+  // details are fetched once in the batched versions request below.
+  for (const { host, source } of hosts) {
     try {
       const baseUrl = `${host}/xmlapi2/search?query=${encodeURIComponent(query)}&type=${category === "board_game" ? "boardgame" : "rpgitem"}`
-      const responses = await Promise.all([
-        fetchExternalXml(`${baseUrl}&exact=1`, headers),
-        fetchExternalXml(baseUrl, headers),
-      ])
-      for (const response of responses) {
-        if (!response.ok) continue
+      const response = await fetchExternalXml(baseUrl, headers)
+      if (response.ok) {
         const parsed = parser.parse(await response.text())
         const raw = parsed?.items?.item
         const items = Array.isArray(raw) ? raw : raw ? [raw] : []
@@ -1161,7 +1143,9 @@ export async function processCollectionImportBatch(batchId: string) {
     const category = batch.category as CollectionImportCategory
     const parsedLines = parseImportLines(batch.source_text, category)
     if (parsedLines.length === 0) throw new Error("No importable rows were found in the text")
-    const lines = category === "board_game" || category === "rpg"
+    // User-entered board-game names are already the search input. AI
+    // enrichment is reserved for RPG product lists where it adds structure.
+    const lines = category === "rpg"
       ? await enrichGameProductImportLines(parsedLines, category)
       : parsedLines
 
@@ -1182,6 +1166,17 @@ export async function processCollectionImportBatch(batchId: string) {
 
     const candidateRows: Array<Record<string, unknown>> = []
     const itemStatusUpdates: Array<{ id: string; status: string; review_reason: string | null }> = []
+    // Resolve all board-game titles concurrently before candidate processing.
+    // Each title uses one BGG search and one batched edition lookup.
+    const boardGameResultsByItem = new Map<string, ExternalGameResult[]>()
+    if (category === "board_game") {
+      const searches = await Promise.all((items ?? []).map(async (item) => {
+        const parsed = item.parsed_data as { name?: string }
+        const name = (parsed.name ?? "").trim()
+        return [item.id, name ? await searchExternalGameCatalog("board_game", name) : []] as const
+      }))
+      for (const [itemId, results] of searches) boardGameResultsByItem.set(itemId, results)
+    }
 
     for (const item of items ?? []) {
       const parsed = item.parsed_data as { name?: string; quantity?: number; setCode?: string | null; collectorNumber?: string | null }
@@ -1302,9 +1297,11 @@ export async function processCollectionImportBatch(batchId: string) {
 
       } else if (category === "board_game" || category === "rpg") {
         const productData = parsed as { searchTerms?: string[]; alternateNames?: string[]; publisher?: string | null; edition?: string | null; year?: number | null; language?: string | null }
-        const productTerms = Array.from(new Set([name, ...(productData.searchTerms ?? []), ...(productData.alternateNames ?? [])]
-          .filter((term): term is string => typeof term === "string" && term.trim().length > 1)
-          .map((term) => term.trim().slice(0, 120)))).slice(0, 5)
+        const productTerms = category === "board_game"
+          ? [name]
+          : Array.from(new Set([name, ...(productData.searchTerms ?? []), ...(productData.alternateNames ?? [])]
+              .filter((term): term is string => typeof term === "string" && term.trim().length > 1)
+              .map((term) => term.trim().slice(0, 120)))).slice(0, 5)
         const localResults = await Promise.all(productTerms.map((term) => db.from("games")
           .select("id, bgg_id, name, year, image_url, thumbnail_url")
           .eq("category", category).ilike("name", `%${term}%`).limit(30)))
@@ -1312,9 +1309,13 @@ export async function processCollectionImportBatch(batchId: string) {
         if (failedLocal?.error) throw new Error(failedLocal.error.message)
         const games = Array.from(new Map(localResults.flatMap((result) => result.data ?? []).map((game) => [game.id, game])).values())
         const externalMap = new Map<string, ExternalGameResult>()
-        for (const term of productTerms) {
-          const externalGames = await searchExternalGameCatalog(category, term)
-          for (const game of externalGames) externalMap.set(`${game.source}:${game.id}`, game)
+        if (category === "board_game") {
+          for (const game of boardGameResultsByItem.get(item.id) ?? []) externalMap.set(`${game.source}:${game.id}`, game)
+        } else {
+          for (const term of productTerms) {
+            const externalGames = await searchExternalGameCatalog(category, term)
+            for (const game of externalGames) externalMap.set(`${game.source}:${game.id}`, game)
+          }
         }
         for (const externalGame of externalMap.values()) {
           const catalogId = await ensureExternalGameInCatalog(db, category, externalGame)
