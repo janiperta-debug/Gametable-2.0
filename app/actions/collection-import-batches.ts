@@ -1,6 +1,4 @@
 "use server"
-import { searchBggGames } from '@/lib/bgg/search'
-
 import { createClient } from "@/lib/supabase/server"
 import { createServiceClient } from "@/lib/supabase/service"
 import { upsertTcgSourceCard } from "@/lib/tcg/upsert-source-card"
@@ -321,9 +319,8 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
       console.warn(`External ${source} import search failed`, error)
     }
   }
-  // Keep the full exact + broad result set until edition-aware relevance ranking is complete.
+  // Keep the full BGG result set until edition-aware relevance ranking is complete.
   const found = Array.from(results.values())
-  // The shared board-game search already returns BGG thumbnails.
   // RPG imports still need their own thumbnail lookup.
   if (category !== "board_game") {
     for (let offset = 0; offset < found.length; offset += 20) {
