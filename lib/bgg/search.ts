@@ -257,6 +257,8 @@ function getSearchRelevance(result: SearchResult, meta: ThingMeta | undefined, q
 
 
 export async function searchBggGames(query: string): Promise<SearchResult[]> {
+  let catalogResults: CatalogGame[] = []
+
   const headers: Record<string, string> = {
     'Accept': 'application/xml, text/xml, */*',
   }
