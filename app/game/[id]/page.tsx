@@ -23,13 +23,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { ArrowLeft, Edit, Save, X, Star, Users, Clock, Loader2, Trash2 } from "lucide-react"
+import { ArrowLeft, Edit, Save, X, Star, Users, Clock, Loader2, Trash2, ImagePlus } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { getGameById, updateGame, removeGameFromCollection, type GameCategory } from "@/app/actions/games"
 import { GameExpansions } from "@/components/game-expansions"
 import { useTranslations } from "@/lib/i18n"
 import { ArchiveCard } from "@/components/archive-frame"
+import { createClient } from "@/lib/supabase/client"
 
 const CATEGORIES: { value: GameCategory; label: string }[] = [
   { value: "board_game", label: "Lautapeli" },
@@ -61,6 +62,14 @@ export default function GameDetailPage() {
   const [editMinPlaytime, setEditMinPlaytime] = useState("")
   const [editMaxPlaytime, setEditMaxPlaytime] = useState("")
   const [editDescription, setEditDescription] = useState("")
+  const [editImageFile, setEditImageFile] = useState<File | null>(null)
+  const [editImagePreview, setEditImagePreview] = useState<string | null>(null)
+  const [editError, setEditError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!editImagePreview?.startsWith("blob:")) return
+    return () => URL.revokeObjectURL(editImagePreview)
+  }, [editImagePreview])
 
   useEffect(() => {
     async function loadGame() {
@@ -84,9 +93,65 @@ export default function GameDetailPage() {
     loadGame()
   }, [gameId])
 
+  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null
+    if (!file) return
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setEditError("Valitse JPEG-, PNG- tai WebP-kuva.")
+      event.target.value = ""
+      return
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setEditError("Kuvan enimmäiskoko on 8 Mt.")
+      event.target.value = ""
+      return
+    }
+
+    setEditImageFile(file)
+    setEditImagePreview(URL.createObjectURL(file))
+    setEditError(null)
+  }
+
   const handleSave = async () => {
     setSaving(true)
+    setEditError(null)
+
+    let uploadedPath: string | null = null
+    let imageUrl: string | undefined
+
+    if (editImageFile) {
+      const supabase = createClient()
+      const { data: { user }, error: userError } = await supabase.auth.getUser()
+      if (userError || !user) {
+        setEditError("Kirjaudu sisään ennen kuvan vaihtamista.")
+        setSaving(false)
+        return
+      }
+
+      const extension = editImageFile.type === "image/png" ? "png"
+        : editImageFile.type === "image/webp" ? "webp" : "jpg"
+      uploadedPath = `${user.id}/${gameId}/${crypto.randomUUID()}.${extension}`
+
+      const { error: uploadError } = await supabase.storage
+        .from("game-covers")
+        .upload(uploadedPath, editImageFile, {
+          contentType: editImageFile.type,
+          cacheControl: "31536000",
+          upsert: false,
+        })
+
+      if (uploadError) {
+        setEditError(uploadError.message)
+        setSaving(false)
+        return
+      }
+
+      imageUrl = supabase.storage.from("game-covers").getPublicUrl(uploadedPath).data.publicUrl
+    }
+
     const result = await updateGame(gameId, {
+      name: editName,
       name: editName,
       category: editCategory,
       year: editYear ? parseInt(editYear) : null,
@@ -95,6 +160,7 @@ export default function GameDetailPage() {
       min_playtime: editMinPlaytime ? parseInt(editMinPlaytime) : null,
       max_playtime: editMaxPlaytime ? parseInt(editMaxPlaytime) : null,
       description: editDescription || null,
+      ...(imageUrl ? { image_url: imageUrl } : {}),
     })
 
     if (result.success) {
@@ -103,7 +169,14 @@ export default function GameDetailPage() {
       if (refreshed.game) {
         setGame(refreshed.game)
       }
+      setEditImageFile(null)
+      setEditImagePreview(null)
       setIsEditing(false)
+    } else {
+      if (uploadedPath) {
+        await createClient().storage.from("game-covers").remove([uploadedPath])
+      }
+      setEditError(result.error || "Pelin tallentaminen epäonnistui.")
     }
     setSaving(false)
   }
@@ -130,6 +203,9 @@ export default function GameDetailPage() {
       setEditMaxPlaytime((game.max_playtime as number)?.toString() || "")
       setEditDescription(game.description as string || "")
     }
+    setEditImageFile(null)
+    setEditImagePreview(null)
+    setEditError(null)
     setIsEditing(false)
   }
 
@@ -246,12 +322,33 @@ export default function GameDetailPage() {
             <div className="w-full md:w-1/3">
               <div className="aspect-[3/4] relative overflow-hidden rounded-lg bg-surface/50">
                 <Image
-                  src={(game.image_url as string) || (game.thumbnail_url as string) || "/placeholder.svg"}
+                  src={editImagePreview || (game.image_url as string) || (game.thumbnail_url as string) || "/placeholder.svg"}
                   alt={game.name as string}
                   fill
                   className="object-cover"
                 />
               </div>
+              {isEditing && (
+                <div className="mt-3 space-y-2">
+                  <Label htmlFor="game-cover" className="text-sm text-muted-foreground">
+                    Vaihda pelin kuva
+                  </Label>
+                  <Input
+                    id="game-cover"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleImageChange}
+                    disabled={saving}
+                    className="text-xs"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    JPEG, PNG tai WebP. Enintään 8 Mt.
+                  </p>
+                  {editError && (
+                    <p role="alert" className="text-sm text-destructive">{editError}</p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Details */}
