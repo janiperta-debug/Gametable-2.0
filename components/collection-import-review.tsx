@@ -96,7 +96,7 @@ export function CollectionImportReview({
   }
 
   const handlePdfImport = async (file?: File) => {
-    if (!file || busy || (category !== "board_game" && category !== "rpg")) return
+    if (!file || busy || category !== "board_game") return
     if (file.type !== "application/pdf" || file.size > 20 * 1024 * 1024) {
       setAnalysisError("Valitse enintään 20 Mt:n PDF-tiedosto.")
       return
@@ -145,6 +145,10 @@ export function CollectionImportReview({
     setImageFiles([])
     setImagePreviews([])
     if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+      if (category === "rpg") {
+        setAnalysisError("RPG-kokoelmassa luetteloidaan omistettuja kirjoja. Kampanja-PDF:t tuodaan kampanjatyökalussa.")
+        return
+      }
       await handlePdfImport(file)
     } else if (["text/plain", "text/csv", ""].includes(file.type) || /\.(txt|csv)$/i.test(file.name)) {
       await handleTextFileChange(file)
@@ -216,14 +220,14 @@ export function CollectionImportReview({
         ? await processPokemonCardImageImport(storagePaths)
         : await processTcgCardImageImport({ game: (tcgGame.toLowerCase() === "fab" ? "flesh-and-blood" : tcgGame.toLowerCase()) as "magic" | "yugioh" | "lorcana" | "flesh-and-blood" | "riftbound" | "digimon" | "gundam" | "star-wars-unlimited" | "dragon-ball-fusion-world", storagePaths })
       if (!processed.success) throw new Error(processed.error)
-      if (category === "board_game") {
+      if (category === "board_game" || category === "rpg") {
         const recognizedNames = "recognizedNames" in processed && Array.isArray(processed.recognizedNames)
           ? processed.recognizedNames.filter((name): name is string => typeof name === "string" && name.trim().length > 0)
           : []
-        if (!recognizedNames.length) throw new Error("Kuvista ei löytynyt lisättäviä pelinimiä.")
+        if (!recognizedNames.length) throw new Error(category === "rpg" ? "Kuvista ei löytynyt tunnistettavia kirjoja." : "Kuvista ei löytynyt lisättäviä pelinimiä.")
 
-        // Keep the existing list intact, append only new names, and let the
-        // existing list analysis create the import batch when the user is ready.
+        // Both categories use the same flow: image recognition fills the
+        // editable list; the user reviews it before catalog matching starts.
         setSourceText((current) => {
           const existing = new Set(current.split(/\r?\n/).map((line) => line.trim().toLocaleLowerCase()).filter(Boolean))
           const additions = recognizedNames.filter((name) => {
@@ -236,8 +240,8 @@ export function CollectionImportReview({
           return [base, additions.join("\n")].filter(Boolean).join(base ? "\n" : "")
         })
         toast({
-          title: "Pelit tunnistettu",
-          description: `${recognizedNames.length} nimeä tunnistettu ${imageFiles.length} kuvasta. Tarkista ja muokkaa listaa ennen analysointia.`,
+          title: category === "rpg" ? "Kirjat tunnistettu" : "Pelit tunnistettu",
+          description: `${recognizedNames.length} nimeä tunnistettu ${imageFiles.length} kuvasta. Tarkista ja muokkaa listaa ennen tuoterekisterihakua.`,
         })
       } else {
         if (!("batchId" in processed)) throw new Error("Tuontierän luonti epäonnistui.")
@@ -403,7 +407,7 @@ export function CollectionImportReview({
             : category === "miniatures"
               ? "Liitä miniatyyri- tai armeijalista. Tarkista yksikköehdotukset ennen kuin ne lisätään omistamaasi kokoelmaan."
               : category === "rpg"
-                ? "Liitä roolipelikirjojen ja -tuotteiden lista. Tuotteet täsmäytetään GameTablen RPG-tuoterekisteriin. Tarkista ehdotukset ennen kokoelmaan lisäämistä."
+                ? "Liitä omistamiesi roolipelikirjojen lista. Kirjat täsmäytetään RPGGeekin ja GameTablen RPG-tuoterekisteriin. Tarkista ehdotukset ennen kokoelmaan lisäämistä."
                 : "Liitä lautapelilista. Tuotteet täsmäytetään GameTablen lautapelirekisteriin. Tarkista ehdotukset ennen kokoelmaan lisäämistä."}
         </p>
         {(category === "board_game" || category === "rpg" || (category === "tcg" && ["pokemon", "magic", "mtg", "yugioh", "lorcana", "flesh-and-blood", "fab", "riftbound", "digimon", "gundam", "star-wars-unlimited", "dragon-ball-fusion-world"].includes(tcgGame.toLowerCase()))) && !batchId && (
@@ -418,10 +422,10 @@ export function CollectionImportReview({
           </div>
         )}
         <label className="block text-xs text-muted-foreground">
-          Lisää kuvia tai tiedosto (kuvat enintään 10 kpl, PDF enintään 20 Mt, TXT/CSV enintään 1 Mt)
+          {category === "rpg" ? "Lisää kirjojen kansikuvia tai nimikelista (kuvat enintään 10 kpl, TXT/CSV enintään 1 Mt)" : "Lisää kuvia tai tiedosto (kuvat enintään 10 kpl, PDF enintään 20 Mt, TXT/CSV enintään 1 Mt)"}
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.txt,.csv,text/plain,text/csv"
+            accept={category === "rpg" ? "image/jpeg,image/png,image/webp,.txt,.csv,text/plain,text/csv" : "image/jpeg,image/png,image/webp,application/pdf,.pdf,.txt,.csv,text/plain,text/csv"}
             multiple
             disabled={!!batchId || busy}
             onChange={(event) => handleUnifiedFileChange(event.target.files)}
