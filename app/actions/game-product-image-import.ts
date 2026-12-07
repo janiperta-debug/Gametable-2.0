@@ -25,7 +25,7 @@ export async function processGameProductImageImport(input: {
   try {
     const gatewayKey = process.env.AI_GATEWAY_API_KEY
     if (!gatewayKey) throw new Error("AI Gateway -yhteys puuttuu Vercelin ympäristömuuttujista")
-    const label = category === "rpg" ? "roolipeli- ja roolipelituotteet" : "lautapelit"
+    const label = category === "rpg" ? "roolipelikirjoja" : "lautapelejä"
     const recognitions: Array<{ name: string; quantity: number; confidence: number; extra: string | null; imageIndex: number; publisher: string | null; edition: string | null; year: number | null; language: string | null; alternateNames: string[]; searchTerms: string[] }> = []
 
     for (let imageIndex = 0; imageIndex < storagePaths.length; imageIndex++) {
