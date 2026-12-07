@@ -75,10 +75,10 @@ export async function processGameProductImageImport(input: {
     if (!recognitions.length) throw new Error(`Kuvista ei löytynyt tunnistettavia ${label}.`)
     if (recognitions.length > 120) throw new Error("Tuontierässä voi olla enintään 120 tuotetta.")
 
-    // Board-game image recognition only supplies names to the existing editable
-    // text-list workflow. It must not create a separate import batch or trigger
-    // catalog matching before the user reviews the list.
-    if (category === "board_game") {
+    // Board-game and RPG image recognition both feed the same editable
+    // name-list workflow. The user reviews/corrects the recognized book or
+    // game titles before any catalog search or import batch is created.
+    if (category === "board_game" || category === "rpg") {
       const recognizedNames = recognitions.map((product) => product.name)
       await db.storage.from("collection-import-images").remove(storagePaths)
       return { success: true as const, recognizedNames, itemCount: recognizedNames.length }
