@@ -6,6 +6,7 @@ import { searchApitcgProducts, type ApitcgGame } from "@/lib/tcg/apitcg"
 import { miniatureSearchTerms, scoreCatalogMatch, splitMiniatureListLine } from "@/lib/collection/import-matching"
 import { XMLParser } from "fast-xml-parser"
 import { searchBggGames } from "@/lib/bgg/search"
+import type { BGGSearchResult } from "@/lib/types/database"
 
 export type CollectionImportCategory = "tcg" | "miniatures" | "board_game" | "rpg"
 export type CollectionImportInputType = "text" | "image" | "file" | "screenshot"
@@ -284,8 +285,9 @@ async function fetchExternalXml(url: string, headers: Record<string, string>): P
 
 type ExternalGameVersion = { id: string; name: string; year: number | null; publisher: string | null; language: string | null; thumbnail: string | null; image: string | null }
 type ExternalGameResult = { id: number; name: string; year: number | null; thumbnail: string | null; source: "bgg" | "rpggeek"; searchRank?: number; versions?: ExternalGameVersion[] }
+type SharedBggSearchResult = Pick<BGGSearchResult, "id" | "name" | "yearPublished" | "thumbnail">
 
-async function searchExternalGameCatalog(category: "board_game" | "rpg", query: string): Promise<ExternalGameResult[]> {
+async function searchExternalGameCatalog(category: "board_game" | "rpg", query: string, suppliedBggResults?: SharedBggSearchResult[]): Promise<ExternalGameResult[]> {
   const hosts = category === "board_game"
     ? [{ host: "https://boardgamegeek.com", source: "bgg" as const }]
     : [{ host: "https://rpggeek.com", source: "rpggeek" as const }, { host: "https://boardgamegeek.com", source: "rpggeek" as const }]
@@ -299,7 +301,7 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
     // experience: exact + broad search, local catalog merge, Thing metadata,
     // alternate names and relevance ordering. Only the import-specific edition
     // enrichment below remains separate.
-    const sharedResults = await searchBggGames(query)
+    const sharedResults = suppliedBggResults ?? await searchBggGames(query)
     for (const [searchRank, result] of sharedResults.entries()) {
       results.set(`bgg:${result.id}`, {
         id: result.id,
@@ -455,7 +457,7 @@ async function ensureExternalGameInCatalog(
   return game.id
 }
 
-export async function searchCollectionImportItem(input: { itemId: string; searchName: string }) {
+export async function searchCollectionImportItem(input: { itemId: string; searchName: string; bggResults?: SharedBggSearchResult[] }) {
   const searchName = typeof input?.searchName === "string" ? input.searchName.trim().slice(0, 120) : ""
   if (!input?.itemId || !searchName) return { success: false as const, error: "Anna haettava nimi" as const }
 
@@ -692,10 +694,16 @@ export async function searchCollectionImportItem(input: { itemId: string; search
     const category = batch.category
     const aiTerms = Array.isArray(parsedData.searchTerms) ? parsedData.searchTerms : []
     const alternateNames = Array.isArray(parsedData.alternateNames) ? parsedData.alternateNames : []
-    const searchQueries = Array.from(new Set([searchName, ...aiTerms, ...alternateNames]
-      .filter((term): term is string => typeof term === "string" && term.trim().length > 1)
-      .map((term) => term.trim().slice(0, 120)))).slice(0, 5)
-    const localResults = await Promise.all(searchQueries.map((term) => db.from("games")
+    // For board-game rows searched through the same endpoint as Discover,
+    // use exactly that returned result set. Do not add a second local search
+    // or re-run alternate OCR terms that can change the visible candidate list.
+    const useSuppliedBggResults = category === "board_game" && Array.isArray(input.bggResults)
+    const searchQueries = useSuppliedBggResults
+      ? [searchName]
+      : Array.from(new Set([searchName, ...aiTerms, ...alternateNames]
+          .filter((term): term is string => typeof term === "string" && term.trim().length > 1)
+          .map((term) => term.trim().slice(0, 120)))).slice(0, 5)
+    const localResults = useSuppliedBggResults ? [] : await Promise.all(searchQueries.map((term) => db.from("games")
       .select("id, bgg_id, name, year, image_url, thumbnail_url")
       .eq("category", category).ilike("name", `%${term}%`).limit(30)))
     const localError = localResults.find((result) => result.error)
@@ -704,7 +712,7 @@ export async function searchCollectionImportItem(input: { itemId: string; search
 
     const externalMap = new Map<string, ExternalGameResult>()
     for (const term of searchQueries) {
-      const results = await searchExternalGameCatalog(category, term)
+      const results = await searchExternalGameCatalog(category, term, useSuppliedBggResults ? input.bggResults : undefined)
       for (const result of results) externalMap.set(`${result.source}:${result.id}`, result)
     }
     const externalResults = Array.from(externalMap.values())
@@ -833,7 +841,7 @@ export async function searchCollectionImportItem(input: { itemId: string; search
   })
     .filter((match) => match.score >= 0.25)
     .sort((x, y) => y.score - x.score || x.name.localeCompare(y.name))
-    .slice(0, 8)
+    .slice(0, batch.category === "board_game" && Array.isArray(input.bggResults) ? 20 : 8)
 
   const { error: deleteError } = await db.from("collection_import_candidates").delete().eq("item_id", item.id)
   if (deleteError) return { success: false as const, error: deleteError.message }
