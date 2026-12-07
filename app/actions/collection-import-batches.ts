@@ -1363,6 +1363,10 @@ export async function processCollectionImportBatch(batchId: string) {
             year: externalGame.year, imageUrl: externalGame.thumbnail, thumbnailUrl: externalGame.thumbnail,
             bggId: category === "board_game" ? externalGame.id : null,
             versions: category === "board_game" ? (externalGame.versions ?? []) : [],
+            // Keep the exact ordering produced by the shared BGG search.
+            // Alternate-name matches such as Trouble must not be discarded
+            // by re-scoring only the localized OCR title ("Kimble").
+            bggSearchRank: category === "board_game" ? (externalGame.searchRank ?? null) : null,
             externalSource: category === "rpg" ? externalGame.source : null,
             externalId: category === "rpg" ? String(externalGame.id) : null,
             sourceUrl: `https://${externalGame.source}.com/boardgame/${externalGame.id}`,
@@ -1436,6 +1440,14 @@ export async function processCollectionImportBatch(batchId: string) {
         const base = candidateSearchTerms.map((term) => scoreCatalogMatch(term, match.name))
           .sort((a, b) => b.score - a.score)[0] ?? scoreCatalogMatch(name, match.name)
         if (category !== "board_game") return { ...match, ...base }
+        const bggSearchRank = match.extra.bggSearchRank
+        if (typeof bggSearchRank === "number" && Number.isFinite(bggSearchRank)) {
+          return {
+            ...match,
+            score: Math.max(0.5, 1 - bggSearchRank * 0.001),
+            reasons: ["Shared BGG search relevance"],
+          }
+        }
         const versionMatches = (Array.isArray(match.extra.versions) ? match.extra.versions as ExternalGameVersion[] : [])
           .flatMap((version) => candidateSearchTerms.map((term) => ({ version, ...scoreCatalogMatch(term, version.name) })))
           .sort((a, b) => b.score - a.score)
