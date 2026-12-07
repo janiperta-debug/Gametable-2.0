@@ -152,7 +152,6 @@ export default function GameDetailPage() {
 
     const result = await updateGame(gameId, {
       name: editName,
-      name: editName,
       category: editCategory,
       year: editYear ? parseInt(editYear) : null,
       min_players: editMinPlayers ? parseInt(editMinPlayers) : null,
