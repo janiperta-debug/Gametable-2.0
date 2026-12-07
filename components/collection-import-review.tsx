@@ -275,6 +275,23 @@ export function CollectionImportReview({
     }
   }
 
+  const searchImportItem = async (itemId: string, searchName: string) => {
+    if (category !== "board_game") {
+      return searchCollectionImportItem({ itemId, searchName })
+    }
+
+    // Ask the exact same endpoint used by Discover / Lisää peli. Pass its
+    // ordered results through unchanged so mass import cannot invent a
+    // different candidate set or reorder alternate-name matches.
+    const response = await fetch(`/api/bgg/search?query=${encodeURIComponent(searchName)}`)
+    const payload = await response.json()
+    if (!response.ok || payload.error) {
+      throw new Error(payload.error || "BoardGameGeek-haku epäonnistui.")
+    }
+    const bggResults = Array.isArray(payload.results) ? payload.results : []
+    return searchCollectionImportItem({ itemId, searchName, bggResults })
+  }
+
   const handleSearchAllRecognized = async () => {
     if (busy || !batchId) return
     const searchable = items.filter((item) => !["accepted", "imported", "rejected", "failed"].includes(item.status))
@@ -287,7 +304,7 @@ export function CollectionImportReview({
         const name = (searchTerms[item.id] ?? item.parsed_data.name ?? "").trim()
         if (!name) continue
         try {
-          const result = await searchCollectionImportItem({ itemId: item.id, searchName: name })
+          const result = await searchImportItem(item.id, name)
           if (result.success) found += result.candidateCount
           else failed++
         } catch {
@@ -312,7 +329,7 @@ export function CollectionImportReview({
     if (!searchName) return
     setBusy(true)
     try {
-      const result = await searchCollectionImportItem({ itemId: item.id, searchName })
+      const result = await searchImportItem(item.id, searchName)
       if (!result.success) throw new Error(result.error)
       await refreshBatch(batchId)
       toast({
