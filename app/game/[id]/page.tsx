@@ -23,10 +23,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { ArrowLeft, Edit, Save, X, Star, Users, Clock, Loader2, Trash2, ImagePlus } from "lucide-react"
+import { ArrowLeft, Edit, Save, X, Star, Users, Clock, Loader2, Trash2 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { getGameById, updateGame, removeGameFromCollection, type GameCategory } from "@/app/actions/games"
+import { getGameById, updateGame, updateUserGame, removeGameFromCollection, type GameCategory } from "@/app/actions/games"
 import { GameExpansions } from "@/components/game-expansions"
 import { useTranslations } from "@/lib/i18n"
 import { ArchiveCard } from "@/components/archive-frame"
@@ -159,15 +159,23 @@ export default function GameDetailPage() {
       min_playtime: editMinPlaytime ? parseInt(editMinPlaytime) : null,
       max_playtime: editMaxPlaytime ? parseInt(editMaxPlaytime) : null,
       description: editDescription || null,
-      ...(imageUrl ? { image_url: imageUrl } : {}),
     })
+
+    if (result.success && imageUrl && userGame?.id) {
+      const imageResult = await updateUserGame(userGame.id as string, { custom_image_url: imageUrl })
+      if (!imageResult.success) {
+        if (uploadedPath) await createClient().storage.from("game-covers").remove([uploadedPath])
+        setEditError(imageResult.error || "Kuvan tallentaminen epäonnistui.")
+        setSaving(false)
+        return
+      }
+    }
 
     if (result.success) {
       // Refresh game data
       const refreshed = await getGameById(gameId)
-      if (refreshed.game) {
-        setGame(refreshed.game)
-      }
+      if (refreshed.game) setGame(refreshed.game)
+      if (refreshed.userGame) setUserGame(refreshed.userGame)
       setEditImageFile(null)
       setEditImagePreview(null)
       setIsEditing(false)
@@ -321,7 +329,7 @@ export default function GameDetailPage() {
             <div className="w-full md:w-1/3">
               <div className="aspect-[3/4] relative overflow-hidden rounded-lg bg-surface/50">
                 <Image
-                  src={editImagePreview || (game.image_url as string) || (game.thumbnail_url as string) || "/placeholder.svg"}
+                  src={editImagePreview || (userGame?.custom_image_url as string) || (game.image_url as string) || (game.thumbnail_url as string) || "/placeholder.svg"}
                   alt={game.name as string}
                   fill
                   className="object-cover"
