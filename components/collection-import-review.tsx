@@ -217,7 +217,7 @@ export function CollectionImportReview({
         : await processTcgCardImageImport({ game: (tcgGame.toLowerCase() === "fab" ? "flesh-and-blood" : tcgGame.toLowerCase()) as "magic" | "yugioh" | "lorcana" | "flesh-and-blood" | "riftbound" | "digimon" | "gundam" | "star-wars-unlimited" | "dragon-ball-fusion-world", storagePaths })
       if (!processed.success) throw new Error(processed.error)
       if (category === "board_game") {
-        const recognizedNames = Array.isArray(processed.recognizedNames)
+        const recognizedNames = "recognizedNames" in processed && Array.isArray(processed.recognizedNames)
           ? processed.recognizedNames.filter((name): name is string => typeof name === "string" && name.trim().length > 0)
           : []
         if (!recognizedNames.length) throw new Error("Kuvista ei löytynyt lisättäviä pelinimiä.")
@@ -225,7 +225,7 @@ export function CollectionImportReview({
         // Keep the existing list intact, append only new names, and let the
         // existing list analysis create the import batch when the user is ready.
         setSourceText((current) => {
-          const existing = new Set(current.split(/\\r?\\n/).map((line) => line.trim().toLocaleLowerCase()).filter(Boolean))
+          const existing = new Set(current.split(/\r?\n/).map((line) => line.trim().toLocaleLowerCase()).filter(Boolean))
           const additions = recognizedNames.filter((name) => {
             const key = name.trim().toLocaleLowerCase()
             if (existing.has(key)) return false
@@ -233,13 +233,14 @@ export function CollectionImportReview({
             return true
           })
           const base = current.trimEnd()
-          return [base, additions.join("\\n")].filter(Boolean).join(base ? "\\n" : "")
+          return [base, additions.join("\n")].filter(Boolean).join(base ? "\n" : "")
         })
         toast({
           title: "Pelit tunnistettu",
           description: `${recognizedNames.length} nimeä tunnistettu ${imageFiles.length} kuvasta. Tarkista ja muokkaa listaa ennen analysointia.`,
         })
       } else {
+        if (!("batchId" in processed)) throw new Error("Tuontierän luonti epäonnistui.")
         await refreshBatch(processed.batchId)
         setBatchId(processed.batchId)
         toast({
