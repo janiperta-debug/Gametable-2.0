@@ -19,6 +19,7 @@ interface UserGameRowLike {
   id: string
   game_id: string
   status?: string | null
+  custom_image_url?: string | null
   game?: GameRowLike | null
 }
 
@@ -165,7 +166,7 @@ export function mapUserGameToCollectionEntry(row: UserGameRowLike): CollectionEn
     catalogId,
     ownershipId: row.id,
     displayName: game?.name ?? 'Unknown game',
-    image: game?.image_url ?? game?.thumbnail_url ?? null,
+    image: row.custom_image_url ?? game?.image_url ?? game?.thumbnail_url ?? null,
     status: normalizedStatus,
     detailTarget: catalogId ? `/game/${catalogId}` : null,
     metadata: buildGameMetadata(game),
