@@ -5,6 +5,7 @@ import { upsertTcgSourceCard } from "@/lib/tcg/upsert-source-card"
 import { searchApitcgProducts, type ApitcgGame } from "@/lib/tcg/apitcg"
 import { miniatureSearchTerms, scoreCatalogMatch, splitMiniatureListLine } from "@/lib/collection/import-matching"
 import { XMLParser } from "fast-xml-parser"
+import { searchBggGames } from "@/lib/bgg/search"
 
 export type CollectionImportCategory = "tcg" | "miniatures" | "board_game" | "rpg"
 export type CollectionImportInputType = "text" | "image" | "file" | "screenshot"
@@ -293,30 +294,45 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
   const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" })
   const results = new Map<string, ExternalGameResult>()
 
-  // A text-list import needs one direct BGG search per title. Avoid the
-  // heavier shared UI search here (exact + broad + metadata requests); edition
-  // details are fetched once in the batched versions request below.
-  for (const { host, source } of hosts) {
-    try {
-      const baseUrl = `${host}/xmlapi2/search?query=${encodeURIComponent(query)}&type=${category === "board_game" ? "boardgame" : "rpgitem"}`
-      const response = await fetchExternalXml(baseUrl, headers)
-      if (response.ok) {
-        const parsed = parser.parse(await response.text())
-        const raw = parsed?.items?.item
-        const items = Array.isArray(raw) ? raw : raw ? [raw] : []
-        for (const item of items.slice(0, 20)) {
-        const id = Number(item["@_id"])
-        const names = Array.isArray(item.name) ? item.name : item.name ? [item.name] : []
-        const primary = names.find((entry: Record<string, unknown>) => entry["@_type"] === "primary") ?? names[0]
-        const name = String(primary?.["@_value"] ?? "").trim()
-        const year = Number(item.yearpublished?.["@_value"])
-        if (!Number.isSafeInteger(id) || id <= 0 || !name) continue
-        const key = `${source}:${id}`
-        results.set(key, { id, name, year: Number.isFinite(year) ? year : null, thumbnail: null, source })
+  if (category === "board_game") {
+    // Use the exact same BGG search pipeline as the standalone "Add game"
+    // experience: exact + broad search, local catalog merge, Thing metadata,
+    // alternate names and relevance ordering. Only the import-specific edition
+    // enrichment below remains separate.
+    const sharedResults = await searchBggGames(query)
+    for (const result of sharedResults) {
+      results.set(`bgg:${result.id}`, {
+        id: result.id,
+        name: result.name,
+        year: result.yearPublished,
+        thumbnail: result.thumbnail ?? null,
+        source: "bgg",
+      })
+    }
+  } else {
+    // RPG imports keep their existing RPGGeek/BoardGameGeek search path.
+    for (const { host, source } of hosts) {
+      try {
+        const baseUrl = `${host}/xmlapi2/search?query=${encodeURIComponent(query)}&type=rpgitem`
+        const response = await fetchExternalXml(baseUrl, headers)
+        if (response.ok) {
+          const parsed = parser.parse(await response.text())
+          const raw = parsed?.items?.item
+          const items = Array.isArray(raw) ? raw : raw ? [raw] : []
+          for (const item of items.slice(0, 20)) {
+            const id = Number(item["@_id"])
+            const names = Array.isArray(item.name) ? item.name : item.name ? [item.name] : []
+            const primary = names.find((entry: Record<string, unknown>) => entry["@_type"] === "primary") ?? names[0]
+            const name = String(primary?.["@_value"] ?? "").trim()
+            const year = Number(item.yearpublished?.["@_value"])
+            if (!Number.isSafeInteger(id) || id <= 0 || !name) continue
+            const key = `${source}:${id}`
+            results.set(key, { id, name, year: Number.isFinite(year) ? year : null, thumbnail: null, source })
+          }
         }
+      } catch (error) {
+        console.warn(`External ${source} import search failed`, error)
       }
-    } catch (error) {
-      console.warn(`External ${source} import search failed`, error)
     }
   }
   // Keep the full BGG result set until edition-aware relevance ranking is complete.
