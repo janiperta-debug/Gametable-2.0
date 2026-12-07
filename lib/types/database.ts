@@ -61,7 +61,7 @@ export interface UserGame {
   personal_rating: number | null
   play_count: number
   notes: string | null
-  custom_image_url: string | null
+  custom_image_url?: string | null
   added_at: string | null
 }
 
