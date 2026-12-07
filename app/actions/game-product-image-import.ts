@@ -75,6 +75,15 @@ export async function processGameProductImageImport(input: {
     if (!recognitions.length) throw new Error(`Kuvista ei löytynyt tunnistettavia ${label}.`)
     if (recognitions.length > 120) throw new Error("Tuontierässä voi olla enintään 120 tuotetta.")
 
+    // Board-game image recognition only supplies names to the existing editable
+    // text-list workflow. It must not create a separate import batch or trigger
+    // catalog matching before the user reviews the list.
+    if (category === "board_game") {
+      const recognizedNames = recognitions.map((product) => product.name)
+      await db.storage.from("collection-import-images").remove(storagePaths)
+      return { success: true as const, recognizedNames, itemCount: recognizedNames.length }
+    }
+
     const { data: batch, error: batchError } = await db.from("collection_import_batches").insert({
       user_id: user.id, category, input_type: "image", status: "processing",
       source_storage_path: storagePaths[0],
@@ -96,6 +105,7 @@ export async function processGameProductImageImport(input: {
     return { success: true as const, batchId: batch.id, itemCount: recognitions.length, candidateCount: 0 }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Kuvatuonti epäonnistui."
+    await db.storage.from("collection-import-images").remove(storagePaths)
     if (batchId) {
       await db.from("collection_import_items").delete().eq("batch_id", batchId)
       await db.from("collection_import_batches").update({ status: "failed", error_message: message }).eq("id", batchId)
