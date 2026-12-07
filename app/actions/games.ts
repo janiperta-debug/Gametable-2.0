@@ -414,6 +414,7 @@ export async function updateGame(
     min_playtime?: number | null
     max_playtime?: number | null
     description?: string | null
+    image_url?: string | null
   }
 ) {
   const supabase = await createClient()
@@ -421,6 +422,13 @@ export async function updateGame(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
     return { error: 'Not authenticated' }
+  }
+
+  if (updates.image_url !== undefined) {
+    const publicGameCoverPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/game-covers/`
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !updates.image_url.startsWith(publicGameCoverPrefix)) {
+      return { error: "Invalid game image URL" }
+    }
   }
 
   // Verify user owns this game before allowing edit
