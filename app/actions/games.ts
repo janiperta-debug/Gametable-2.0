@@ -379,6 +379,7 @@ export async function updateUserGame(
     condition?: 'mint' | 'like_new' | 'good' | 'fair' | 'poor'
     personal_rating?: number
     notes?: string
+    custom_image_url?: string | null
   }
 ) {
   const supabase = await createClient()
@@ -424,9 +425,9 @@ export async function updateGame(
     return { error: 'Not authenticated' }
   }
 
-  if (updates.image_url !== undefined) {
+  if (updates.custom_image_url !== undefined && updates.custom_image_url !== null) {
     const publicGameCoverPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/game-covers/`
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !updates.image_url.startsWith(publicGameCoverPrefix)) {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !updates.custom_image_url.startsWith(publicGameCoverPrefix)) {
       return { error: "Invalid game image URL" }
     }
   }
