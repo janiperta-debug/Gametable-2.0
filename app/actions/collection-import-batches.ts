@@ -283,7 +283,7 @@ async function fetchExternalXml(url: string, headers: Record<string, string>): P
 }
 
 type ExternalGameVersion = { id: string; name: string; year: number | null; publisher: string | null; language: string | null; thumbnail: string | null; image: string | null }
-type ExternalGameResult = { id: number; name: string; year: number | null; thumbnail: string | null; source: "bgg" | "rpggeek"; versions?: ExternalGameVersion[] }
+type ExternalGameResult = { id: number; name: string; year: number | null; thumbnail: string | null; source: "bgg" | "rpggeek"; searchRank?: number; versions?: ExternalGameVersion[] }
 
 async function searchExternalGameCatalog(category: "board_game" | "rpg", query: string): Promise<ExternalGameResult[]> {
   const hosts = category === "board_game"
@@ -300,13 +300,14 @@ async function searchExternalGameCatalog(category: "board_game" | "rpg", query: 
     // alternate names and relevance ordering. Only the import-specific edition
     // enrichment below remains separate.
     const sharedResults = await searchBggGames(query)
-    for (const result of sharedResults) {
+    for (const [searchRank, result] of sharedResults.entries()) {
       results.set(`bgg:${result.id}`, {
         id: result.id,
         name: result.name,
         year: result.yearPublished,
         thumbnail: result.thumbnail ?? null,
         source: "bgg",
+        searchRank,
       })
     }
   } else {
@@ -714,6 +715,9 @@ export async function searchCollectionImportItem(input: { itemId: string; search
         year: result.year, imageUrl: result.thumbnail, thumbnailUrl: result.thumbnail,
         bggId: category === "board_game" ? result.id : null,
         versions: category === "board_game" ? (result.versions ?? []) : [],
+        // Preserve the shared BGG/Discover ordering. Do not re-score its
+        // alternate-name matches against the primary title alone below.
+        bggSearchRank: category === "board_game" ? (result.searchRank ?? null) : null,
         externalSource: category === "rpg" ? result.source : null,
         externalId: category === "rpg" ? String(result.id) : null,
         sourceUrl: `https://${result.source}.com/boardgame/${result.id}`,
@@ -791,6 +795,18 @@ export async function searchCollectionImportItem(input: { itemId: string; search
     const baseScore = rankingTerms.map((term) => scoreCatalogMatch(term, match.name))
       .sort((a, b) => b.score - a.score)[0] ?? scoreCatalogMatch(searchName, match.name)
     if (batch.category !== "board_game") return { ...match, ...baseScore }
+
+    // Results returned by the shared BGG search have already been ranked
+    // using BGG primary, alternate and version names. Preserve that ranking
+    // instead of discarding alias-only hits (e.g. Kimble -> Trouble).
+    const bggSearchRank = match.extra.bggSearchRank
+    if (typeof bggSearchRank === "number" && Number.isFinite(bggSearchRank)) {
+      return {
+        ...match,
+        score: Math.max(0.5, 1 - bggSearchRank * 0.001),
+        reasons: ["Shared BGG search relevance"],
+      }
+    }
 
     const versions = Array.isArray(match.extra.versions) ? match.extra.versions as ExternalGameVersion[] : []
     const versionMatches = versions
