@@ -952,7 +952,18 @@ async function enrichGameProductImportLines(
       response_format: { type: "json_object" },
       messages: [{
         role: "user",
-        content: `Olet GameTablen ${category === "board_game" ? "lautapeli" : "roolipeli"}-asiantuntija. Jäsennä annettu käyttäjän tuoma tuotelista. Säilytä jokainen rivi omana tuotteena ja alkuperäinen järjestys. Älä yhdistä eri pelejä, lisäosia tai painoksia. Älä keksi puuttuvia tietoja. Tunnista nimen lisäksi paikalliset nimet, vaihtoehtoiset nimet, peruspeli/sarja, painos, julkaisija, vuosi, kieli ja tuotetunnus jos ne ovat pääteltävissä annetusta tekstistä. Hakutermeihin laita alkuperäinen nimi, varmat vaihtoehtoiset nimet ja hyödylliset erilliset nimimuodot. Jos nimeen liittyy epäselvä emopeli, älä korvaa alkuperäistä nimeä sillä. Palauta JSON {items:[{index:number,name:string,publisher:string|null,edition:string|null,year:number|null,language:string|null,alternateNames:string[],searchTerms:string[],confidence:number,extra:string|null}]}. index vastaa syötteen rivin indeksiä.
+        content: `Olet GameTablen ${category === "board_game" ? "lautapeli" : "roolipeli"}-asiantuntija. Jäsennä annettu käyttäjän tuoma tuotelista.
+RPG-KIRJOJEN NIMIEN NORMALISOINTI:
+- Erota kirjan varsinainen nimi yleisistä tuotetyyppiä kuvaavista lisäilmauksista. Käyttäjä voi tuoda listan millä tahansa kielellä tai sekoittaa kieliä.
+- Tunnista esimerkiksi suomen ilmaukset: perussääntökirja, sääntökirja, peruskirja, lisäosa, lisäkirja, seikkailukirja, kampanjakirja, lähdekirja, opaskirja, käsikirja.
+- Tunnista englannin ilmaukset: core rulebook, rulebook, core book, sourcebook, supplement, adventure, campaign book, guide, manual, player's guide.
+- Tunnista myös ruotsin ja saksan vastaavia ilmauksia, kuten grundbok, regelbok, tillägg, äventyr, handbok, Grundregelwerk, Quellenbuch ja Abenteuerband.
+- Jos ilmaus on vain yleinen kuvaus kirjatyypistä, älä sisällytä sitä name-kenttään tai hakutermeihin. Palauta varsinainen tunnistettava nimike ja lyhyet, hyödylliset hakumuodot ilman yleisiä tuotetyyppisanoja.
+- Älä kuitenkaan poista viralliseen julkaistuun nimeen kuuluvaa ilmausta. Esimerkiksi Player's Handbook, Dungeon Master's Guide ja Core Rulebook voivat olla kirjan virallisen nimen osa. Säilytä ne, kun ne selvästi kuuluvat nimeen.
+- Älä korvaa yksittäistä kirjaa pelkällä pelijärjestelmän nimellä, jos rivissä on tunnistettavissa tarkempi kirjan nimi. Älä keksi puuttuvaa nimeä tai painosta.
+- Säilytä alkuperäinen rivi ja tunnistetut lisätiedot erillään; älä hävitä kirjatyyppiä tai käyttäjän alkuperäistä ilmausta.
+
+Hakutermeihin laita ensisijaisesti normalisoitu kirjan nimi, varmat vaihtoehtoiset nimet ja hyödylliset kieli-/kirjoitusasumuodot. Älä lisää hakutermeihin pelkkiä käännöksiä yleisistä sanoista kuten sääntökirja tai lisäosa. Säilytä jokainen rivi omana tuotteena ja alkuperäinen järjestys. Älä yhdistä eri pelejä, lisäosia tai painoksia. Älä keksi puuttuvia tietoja. Tunnista nimen lisäksi paikalliset nimet, vaihtoehtoiset nimet, peruspeli/sarja, painos, julkaisija, vuosi, kieli ja tuotetunnus jos ne ovat pääteltävissä annetusta tekstistä. Hakutermeihin laita alkuperäinen nimi, varmat vaihtoehtoiset nimet ja hyödylliset erilliset nimimuodot. Jos nimeen liittyy epäselvä emopeli, älä korvaa alkuperäistä nimeä sillä. Palauta JSON {items:[{index:number,name:string,publisher:string|null,edition:string|null,year:number|null,language:string|null,alternateNames:string[],searchTerms:string[],confidence:number,extra:string|null}]}. index vastaa syötteen rivin indeksiä.
 
 Rivit:
 ${JSON.stringify(lines.map((line, index) => ({ index, rawText: line.rawText, name: line.name, quantity: line.quantity })))}`,
@@ -986,7 +997,13 @@ ${JSON.stringify(lines.map((line, index) => ({ index, rawText: line.rawText, nam
       year: Number.isInteger(Number(item.year)) && Number(item.year) > 0 ? Number(item.year) : null,
       language: typeof item.language === "string" ? item.language.slice(0, 60) : null,
       alternateNames: cleanList(item.alternateNames),
-      searchTerms: Array.from(new Set([line.name, aiName, ...cleanList(item.alternateNames), ...cleanList(item.searchTerms)])).slice(0, 10),
+      // Generic localized product-type descriptors stay in rawText, not catalog queries.
+      searchTerms: Array.from(new Set([
+        aiName,
+        ...cleanList(item.alternateNames),
+        ...cleanList(item.searchTerms),
+        ...(category === "board_game" || aiName === line.name ? [line.name] : []),
+      ])).slice(0, 10),
       recognitionConfidence: Math.max(0, Math.min(1, Number(item.confidence) || 0)),
       extra: typeof item.extra === "string" ? item.extra.slice(0, 300) : null,
     }
