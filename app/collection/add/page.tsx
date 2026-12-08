@@ -396,9 +396,9 @@ export default function AddGamePage() {
       setSelectedArmy(result.data)
       setArmyMode("idle")
       setArmyName("")
-      toast({ title: t("common.success"), description: `Army "${result.data.name}" selected.` })
+      toast({ title: t("common.success"), description: t("collection.armySelected", { name: result.data.name }) })
     } catch (error) {
-      toast({ title: t("common.error"), description: error instanceof Error ? error.message : "Unable to create Army.", variant: "destructive" })
+      toast({ title: t("common.error"), description: error instanceof Error ? error.message : t("collection.createArmyFailed"), variant: "destructive" })
     } finally {
       setArmyLoading(false)
     }
@@ -427,13 +427,13 @@ export default function AddGamePage() {
           if (resolution.kind === "create") {
             setArmyMode("create")
             setArmyLoading(false)
-            result = { error: "Create an Army context before adding this Miniature." }
+            result = { error: t("collection.createArmyBeforeAdd") }
             return
           }
           if (resolution.kind === "select") {
             setArmyMode("select")
             setArmyLoading(false)
-            result = { error: "Select an Army context before adding this Miniature." }
+            result = { error: t("collection.selectArmyBeforeAdd") }
             return
           }
           setSelectedArmy(resolution.army)
@@ -912,7 +912,7 @@ export default function AddGamePage() {
                     <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.language")}</Label><Input value={manualTcg.language} onChange={(e) => setManualTcg({...manualTcg,language:e.target.value})} placeholder={t("collection.languagePlaceholder")} className={archiveField}/></div>
                     <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.imageUrl")}</Label><Input value={manualTcg.imageUrl} onChange={(e) => setManualTcg({...manualTcg,imageUrl:e.target.value})} placeholder="https://…" className={archiveField}/></div>
                     <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.quantity")}</Label><Input type="number" min="1" value={manualTcg.quantity} onChange={(e) => setManualTcg({...manualTcg,quantity:e.target.value})} className={archiveField}/></div>
-                    <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.condition")}</Label><select value={manualTcg.condition} onChange={(e) => setManualTcg({...manualTcg,condition:e.target.value})} className={"h-10 w-full rounded-md border px-3 bg-background/40 " + archiveField}><option value="near_mint">Near Mint</option><option value="lightly_played">Lightly Played</option><option value="moderately_played">Moderately Played</option><option value="heavily_played">Heavily Played</option><option value="damaged">Damaged</option></select></div>
+                    <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.condition")}</Label><select value={manualTcg.condition} onChange={(e) => setManualTcg({...manualTcg,condition:e.target.value})} className={"h-10 w-full rounded-md border px-3 bg-background/40 " + archiveField}><option value="near_mint">{t("collection.nearMint")}</option><option value="lightly_played">{t("collection.lightlyPlayed")}</option><option value="moderately_played">{t("collection.moderatelyPlayed")}</option><option value="heavily_played">{t("collection.heavilyPlayed")}</option><option value="damaged">{t("collection.damaged")}</option></select></div>
                     <label className="flex items-center gap-2 self-end text-sm text-foreground pb-2"><input type="checkbox" checked={manualTcg.foil} onChange={(e) => setManualTcg({...manualTcg,foil:e.target.checked})}/>{t("collection.foil")}</label>
                   </div>
                   <div className="flex justify-end">
