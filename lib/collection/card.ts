@@ -89,6 +89,7 @@ export function buildMiniatureCardsFromEntries(entries: CollectionEntry[]): Coll
         armyName: typeof entry.metadata.army_name === 'string' ? entry.metadata.army_name : null,
         isWarlord: entry.metadata.is_warlord === true,
         isCustom: entry.metadata.is_custom === true,
+        notes: typeof entry.metadata.notes === "string" ? entry.metadata.notes : null,
       }
 
       return { entry, card }
