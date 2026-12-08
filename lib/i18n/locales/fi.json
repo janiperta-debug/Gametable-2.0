@@ -468,7 +468,8 @@
     "miniatureInvalidNumbers": "Tarkista mallien määrä ja pistemäärä.",
     "addingMiniature": "Lisätään…",
     "addMiniature": "Lisää miniatyyri",
-    "customEntry": "Oma merkintä"
+    "customEntry": "Oma merkintä",
+    "modelCountUnit": "mallia"
   },
   "events": {
     "title": "Tapahtumat",
