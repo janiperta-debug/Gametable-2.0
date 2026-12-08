@@ -1880,5 +1880,28 @@
     "miniatures": "Miniatures – top three",
     "tradingCardGames": "Trading card games – top three",
     "confirmLater": "Recipients are confirmed only after final results."
+  },
+  "collectionImport": {
+    "image": {
+      "titleRpg": "Recognize role-playing books from images",
+      "titleBoardGame": "Recognize board games from images",
+      "titleMiniatures": "Recognize miniatures from images",
+      "titleCards": "Recognize {{game}} cards from images",
+      "descriptionRpg": "Select up to 10 images of role-playing book covers you own. AI recognizes the book titles, then you can review and edit the list before searching RPGGeek.",
+      "descriptionBoardGame": "Select up to 10 images of game covers, boxes, or product lists. AI recognizes the visible games, then you can review and edit the list before searching BGG.",
+      "descriptionMiniatures": "Select up to 10 images of individual miniatures, product boxes, or army lists. AI identifies unit suggestions and searches the selected game system's catalog. Review suggestions before adding them to your collection.",
+      "descriptionCards": "Select up to 10 images of card binder pages. AI recognizes the cards and searches the selected game's card source for review.",
+      "selectedCount": "{{count}} image(s) selected. Make sure the full item is clearly visible in each image.",
+      "analyzing": "Recognizing…",
+      "actionRpg": "Recognize books from images",
+      "actionBoardGame": "Recognize games from images",
+      "actionMiniatures": "Recognize miniatures from images",
+      "actionCards": "Recognize cards from images",
+      "fileLabelRpg": "Add book cover images or a title list (up to 10 images, TXT/CSV up to 1 MB)",
+      "fileLabelBoardGame": "Add game cover images, box images, or a title list (up to 10 images, PDF up to 20 MB, TXT/CSV up to 1 MB)",
+      "fileLabelMiniatures": "Add miniature images or a unit list (up to 10 images, TXT/CSV up to 1 MB)",
+      "fileLabelCards": "Add card images or a card list (up to 10 images, PDF up to 20 MB, TXT/CSV up to 1 MB)",
+      "analysisFailed": "Analysis failed"
+    }
   }
 }
