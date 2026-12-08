@@ -62,6 +62,7 @@ export function CollectionImportReview({
   const [searchTerms, setSearchTerms] = useState<Record<string, string>>({})
   const [selectedCandidateIds, setSelectedCandidateIds] = useState<Record<string, string>>({})
   const [selectedVersionIds, setSelectedVersionIds] = useState<Record<string, string>>({})
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({})
   const { toast } = useToast()
 
   const candidatesByItem = useMemo(() => {
@@ -269,11 +270,23 @@ export function CollectionImportReview({
   }
 
   const handleDecision = async (itemId: string, decision: "accept" | "reject", candidateId?: string) => {
+    const item = items.find((entry) => entry.id === itemId)
+    const quantity = Number(quantityDrafts[itemId] ?? item?.parsed_data.quantity ?? 1)
+    if (decision === "accept" && category === "miniatures" && (!Number.isInteger(quantity) || quantity < 1 || quantity > 999)) {
+      toast({ title: "Tarkista kappalemäärä", description: "Määrän pitää olla kokonaisluku väliltä 1–999.", variant: "destructive" })
+      return
+    }
     setBusy(true)
     try {
-      const result = await reviewCollectionImportItem({ itemId, decision, candidateId, versionId: selectedVersionIds[itemId] || null })
+      const result = await reviewCollectionImportItem({
+        itemId, decision, candidateId, versionId: selectedVersionIds[itemId] || null,
+        ...(category === "miniatures" && decision === "accept" ? { quantity } : {}),
+      })
       if (!result.success) throw new Error(result.error)
-      if (decision === "accept") setSelectedCandidateIds((current) => { const next = { ...current }; delete next[itemId]; return next })
+      if (decision === "accept") {
+        setSelectedCandidateIds((current) => { const next = { ...current }; delete next[itemId]; return next })
+        setQuantityDrafts((current) => { const next = { ...current }; delete next[itemId]; return next })
+      }
       if (batchId) await refreshBatch(batchId)
     } catch (error) {
       toast({ title: "Tallennus epäonnistui", description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
@@ -353,13 +366,26 @@ export function CollectionImportReview({
   const handleAcceptAll = async () => {
     if (!batchId || busy) return
     const selections = items.flatMap((item) => {
-      if (["accepted", "imported", "rejected", "failed"].includes(item.status)) return []
+      if (["imported", "rejected", "failed"].includes(item.status)) return []
       const itemCandidates = candidatesByItem.get(item.id) ?? []
       if (!itemCandidates.length) return []
       const savedId = (item as any).selected_candidate_id as string | undefined
       const chosenId = selectedCandidateIds[item.id] ?? savedId ?? itemCandidates[0].id
+      const quantity = Number(quantityDrafts[item.id] ?? item.parsed_data.quantity ?? 1)
+      const quantityChanged = category === "miniatures" && quantity !== (item.parsed_data.quantity ?? 1)
+      const candidateChanged = !!selectedCandidateIds[item.id] && selectedCandidateIds[item.id] !== savedId
+      const versionChanged = Object.prototype.hasOwnProperty.call(selectedVersionIds, item.id) && selectedVersionIds[item.id] !== ((item as any).selected_version_id ?? "")
+      if (item.status === "accepted" && !quantityChanged && !candidateChanged && !versionChanged) return []
+      if (category === "miniatures" && (!Number.isInteger(quantity) || quantity < 1 || quantity > 999)) {
+        return [{ itemId: item.id, candidateId: chosenId, versionId: null, quantity }]
+      }
       return itemCandidates.some((candidate) => candidate.id === chosenId)
-        ? [{ itemId: item.id, candidateId: chosenId, versionId: Object.prototype.hasOwnProperty.call(selectedVersionIds, item.id) ? (selectedVersionIds[item.id] || null) : ((item as any).selected_version_id || null) }]
+        ? [{
+            itemId: item.id,
+            candidateId: chosenId,
+            versionId: Object.prototype.hasOwnProperty.call(selectedVersionIds, item.id) ? (selectedVersionIds[item.id] || null) : ((item as any).selected_version_id || null),
+            ...(category === "miniatures" ? { quantity } : {}),
+          }]
         : []
     })
     if (!selections.length) return
@@ -370,6 +396,7 @@ export function CollectionImportReview({
       await refreshBatch(batchId)
       setSelectedCandidateIds({})
       setSelectedVersionIds({})
+      setQuantityDrafts({})
       toast({ title: "Ehdotukset hyväksytty", description: `${result.acceptedCount} ${category === "rpg" ? "kirjaa" : category === "board_game" ? "peliä" : category === "tcg" ? "korttia" : "yksikköä"} hyväksytty. Voit nyt lisätä ne kokoelmaan.` })
     } catch (error) {
       toast({ title: "Massahyväksyntä epäonnistui", description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
@@ -490,7 +517,11 @@ export function CollectionImportReview({
               const savedCandidateId = (item as any).selected_candidate_id as string | undefined
               const selectedCandidateId = selectedCandidateIds[item.id] ?? savedCandidateId
               const chosen = itemCandidates.find((candidate) => candidate.id === selectedCandidateId) ?? itemCandidates[0]
-              const hasUnconfirmedSelection = (!!selectedCandidateIds[item.id] && selectedCandidateIds[item.id] !== savedCandidateId) || (Object.prototype.hasOwnProperty.call(selectedVersionIds, item.id) && selectedVersionIds[item.id] !== ((item as any).selected_version_id ?? ""))
+              const quantityValue = quantityDrafts[item.id] ?? String(item.parsed_data.quantity ?? 1)
+              const quantityNumber = Number(quantityValue)
+              const quantityChanged = category === "miniatures" && quantityNumber !== (item.parsed_data.quantity ?? 1)
+              const quantityInvalid = category === "miniatures" && (!Number.isInteger(quantityNumber) || quantityNumber < 1 || quantityNumber > 999)
+              const hasUnconfirmedSelection = (!!selectedCandidateIds[item.id] && selectedCandidateIds[item.id] !== savedCandidateId) || (Object.prototype.hasOwnProperty.call(selectedVersionIds, item.id) && selectedVersionIds[item.id] !== ((item as any).selected_version_id ?? "")) || quantityChanged || quantityInvalid
               const locked = item.status === "imported" || item.status === "rejected"
               return (
                 <div key={item.id} className="rounded-lg border border-accent-gold/20 bg-background/40 p-3 space-y-3">
@@ -503,6 +534,25 @@ export function CollectionImportReview({
                       {item.status === "matched" ? "Ehdotus löytyi" : item.status === "needs_review" ? "Tarkista" : item.status === "unmatched" ? "Ei osumaa" : item.status === "accepted" ? "Hyväksytty" : item.status === "imported" ? "Lisätty" : item.status === "rejected" ? "Hylätty" : item.status}
                     </Badge>
                   </div>
+
+                  {category === "miniatures" && !locked && item.status !== "failed" && (
+                    <label className="block text-xs text-muted-foreground">
+                      Kappalemäärä kokoelmaan
+                      <input
+                        type="number"
+                        min={1}
+                        max={999}
+                        step={1}
+                        inputMode="numeric"
+                        value={quantityValue}
+                        onChange={(event) => setQuantityDrafts((current) => ({ ...current, [item.id]: event.target.value }))}
+                        disabled={busy}
+                        aria-invalid={quantityInvalid}
+                        className={cn("mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground", quantityInvalid ? "border-destructive" : "border-input")}
+                      />
+                      <span className="mt-1 block">Tarkista tunnistettu määrä tai muuta se ennen hyväksyntää.</span>
+                    </label>
+                  )}
 
                   {!locked && item.status !== "failed" && (
                     <div className="space-y-2">
@@ -602,7 +652,7 @@ export function CollectionImportReview({
                   {!locked && item.status !== "failed" && itemCandidates.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {item.status !== "accepted" || hasUnconfirmedSelection ? (
-                        <ArchiveCardButton onClick={() => handleDecision(item.id, "accept", selectedCandidateIds[item.id] ?? chosen?.id)} active disabled={busy} icon={<Check className="h-4 w-4" />}>{item.status === "accepted" ? "Vahvista uusi osuma" : "Hyväksy osuma"}</ArchiveCardButton>
+                        <ArchiveCardButton onClick={() => handleDecision(item.id, "accept", selectedCandidateIds[item.id] ?? chosen?.id)} active disabled={busy} icon={<Check className="h-4 w-4" />}>{item.status === "accepted" ? (quantityChanged || quantityInvalid ? "Vahvista määrä" : "Vahvista uusi osuma") : "Hyväksy osuma"}</ArchiveCardButton>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 rounded-md border border-green-600/40 px-3 py-2 text-xs font-medium text-green-700 dark:text-green-300">
                           <Check className="h-4 w-4" /> Hyväksytty – valmis lisättäväksi
