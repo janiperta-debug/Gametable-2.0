@@ -120,6 +120,7 @@ export interface BGGGameDetails {
   image: string | null
   thumbnail: string | null
   description: string | null
+  gameSystem?: string | null
   isExpansion?: boolean
   baseGame?: { bggId: number; name: string } | null
   expansions?: BGGExpansion[]
