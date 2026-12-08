@@ -620,7 +620,7 @@ export default function AddGamePage() {
                       icon={<ScanLine className="h-4 w-4" />}
                       fullWidth
                     >
-                      Skannaa viivakoodi
+                      {t("collection.scanBarcode")}
                     </ArchiveButton>
                   ) : (
                     <BarcodeScanner
