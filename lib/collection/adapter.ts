@@ -130,6 +130,8 @@ export function mapUserMiniatureToCollectionEntry(row: UserMiniatureRowLike): Co
       unit_type: row.unit_type ?? null,
       faction: row.faction_name ?? null,
       system_name: row.system_name ?? null,
+      game_name: row.system_name ?? null,
+      army_name: row.faction_name ?? null,
       notes: row.notes ?? null,
     },
   }
