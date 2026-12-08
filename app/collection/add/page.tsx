@@ -276,12 +276,12 @@ export default function AddGamePage() {
     // after the camera successfully read the barcode.
     setBarcodeCandidate(barcode)
     setBarcodeMappingHit(false)
-    setBarcodeStatus(`Viivakoodi luettu: ${barcode}. Tarkistetaan GameTable-katalogista…`)
+    setBarcodeStatus(t("collection.barcodeRead", { barcode }))
     setSearching(true)
 
     try {
       if (selectedCategory !== "board_game" && selectedCategory !== "rpg") {
-        throw new Error("Viivakoodiskannaus toimii tällä hetkellä lautapeleille ja roolipeleille.")
+        throw new Error(t("collection.barcodeUnsupported"))
       }
 
       const resolveResponse = await fetchWithTimeout(
@@ -292,7 +292,7 @@ export default function AddGamePage() {
       const resolved = await resolveResponse.json()
 
       if (!resolveResponse.ok) {
-        throw new Error(resolved?.error || "Viivakoodia ei voitu käsitellä.")
+        throw new Error(resolved?.error || t("collection.barcodeResolveFailed"))
       }
 
       let gameId: string | number | null = null
@@ -300,8 +300,8 @@ export default function AddGamePage() {
       if (resolved.resolved && resolved.externalGameId) {
         setBarcodeStatus(
           resolved.source === "mapping"
-            ? "Peli löytyi GameTable-katalogista. Haetaan pelin tiedot…"
-            : "Peli löytyi ulkoisesta lähteestä. Haetaan pelin tiedot…",
+            ? t("collection.barcodeFoundCatalog")
+            : t("collection.barcodeFoundExternal"),
         )
         gameId = resolved.externalGameId
 
@@ -313,7 +313,7 @@ export default function AddGamePage() {
         const suggestedQuery = resolved.suggestedQuery || resolved.providerResult?.name
 
         if (suggestedQuery) {
-          setBarcodeStatus(`Viivakoodi tunnistettiin nimellä “${suggestedQuery}”. Haetaan peliä…`)
+          setBarcodeStatus(t("collection.barcodeRecognized", { name: suggestedQuery }))
           setSearchQuery(suggestedQuery)
           const results = await handleSearch(suggestedQuery)
           const firstResult = results[0]
@@ -324,17 +324,17 @@ export default function AddGamePage() {
       }
 
       if (gameId === null) {
-        setBarcodeStatus("Peliä ei löytynyt viivakoodilla. Voit hakea pelin nimellä.")
+        setBarcodeStatus(t("collection.barcodeNotFound"))
         setSearchQuery(barcode)
-        throw new Error("Peliä ei löytynyt viivakoodin perusteella. Voit hakea pelin nimellä.")
+        throw new Error(t("collection.barcodeNotFoundError"))
       }
 
       // Keep the complete barcode flow in this page: resolve -> details -> the
       // same server action used by the normal "Add to collection" button.
       const config = categories.find((category) => category.id === selectedCategory)
-      if (!config) throw new Error("Pelikategoriaa ei löytynyt.")
+      if (!config) throw new Error(t("collection.categoryNotFound"))
 
-      setBarcodeStatus("Peli löytyi. Haetaan tarkemmat tiedot…")
+      setBarcodeStatus(t("collection.barcodeGetDetails"))
       const detailsResponse = await fetchWithTimeout(
         `${config.detailsEndpoint}?id=${encodeURIComponent(String(gameId))}`,
         {},
@@ -343,12 +343,12 @@ export default function AddGamePage() {
       const details = await detailsResponse.json()
 
       if (!detailsResponse.ok || !details?.id || !details?.name) {
-        throw new Error(details?.error || "Pelin tietoja ei voitu hakea.")
+        throw new Error(details?.error || t("collection.gameDetailsFailed"))
       }
 
       setSelectedGame(details as GameDetails)
       setLoadingDetails(false)
-      setBarcodeStatus(`“${details.name}” löytyi. Lisätään kokoelmaan…`)
+      setBarcodeStatus(t("collection.barcodeAdding", { name: details.name }))
 
       const result = await addGameToCollection(
         details as BGGGameDetails,
@@ -371,10 +371,10 @@ export default function AddGamePage() {
       console.error("Barcode add error:", error)
       const message =
         error instanceof DOMException && error.name === "AbortError"
-          ? "Viivakoodin tunnistuspalvelu ei vastannut ajoissa. Yritä uudelleen tai hae peli nimellä."
+          ? t("collection.barcodeTimeout")
           : error instanceof Error
             ? error.message
-            : "Viivakoodin käsittely epäonnistui."
+            : t("collection.barcodeFailed")
       setBarcodeStatus(message)
       toast({
         title: t("common.error"),
@@ -663,11 +663,11 @@ export default function AddGamePage() {
                             const data = await response.json()
                             if (!response.ok) throw new Error(data.error || "Vahvistus epäonnistui")
                             setBarcodeCandidate(null)
-                            toast({ title: t("common.success"), description: "Viivakoodiyhdistelmä tallennettu." })
+                            toast({ title: t("common.success"), description: t("collection.barcodeConfirmed") })
                           } catch (error) {
                             toast({
                               title: t("common.error"),
-                              description: error instanceof Error ? error.message : "Viivakoodiyhdistelmän tallennus epäonnistui.",
+                              description: error instanceof Error ? error.message : t("collection.barcodeConfirmFailed"),
                               variant: "destructive",
                             })
                           }
@@ -845,23 +845,23 @@ export default function AddGamePage() {
                         <div className="mt-4 rounded border border-accent-gold/20 p-3 space-y-2">
                           {armyMode === "select" ? (
                             <>
-                              <Label className="text-accent-gold font-cinzel text-sm">Army context</Label>
+                              <Label className="text-accent-gold font-cinzel text-sm">{t("collection.armyContext")}</Label>
                               <select
                                 value={selectedArmy?.id ?? ""}
                                 onChange={(event) => setSelectedArmy(miniatureArmies.find((army) => army.id === event.target.value) ?? null)}
                                 className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                               >
-                                <option value="">Select an Army</option>
+                                <option value="">{t("collection.selectArmy")}</option>
                                 {miniatureArmies.map((army) => <option key={army.id} value={army.id}>{army.name}</option>)}
                               </select>
                             </>
                           ) : (
                             <>
-                              <Label className="text-accent-gold font-cinzel text-sm">Create Army context</Label>
+                              <Label className="text-accent-gold font-cinzel text-sm">{t("collection.createArmyContext")}</Label>
                               <div className="flex gap-2">
-                                <Input value={armyName} onChange={(event) => setArmyName(event.target.value)} placeholder="Army name" />
+                                <Input value={armyName} onChange={(event) => setArmyName(event.target.value)} placeholder={t("collection.armyNamePlaceholder")} />
                                 <ArchiveButton type="button" onClick={handleCreateMiniatureArmy} disabled={armyLoading || !armyName.trim()}>
-                                  {armyLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create"}
+                                  {armyLoading ? <Loader2 className="h-4 w-4 animate-spin" />  : t("collection.create")}
                                 </ArchiveButton>
                               </div>
                             </>
@@ -894,26 +894,26 @@ export default function AddGamePage() {
 {selectedCategory === "trading_card" ? (
                 <div className="mt-6 border-t border-accent-gold/20 pt-5 space-y-5">
                   <div>
-                    <h2 className="font-cinzel text-lg text-accent-gold">MANUAALINEN KORTIN LISÄYS</h2>
-                    <p className="mt-2 text-sm text-muted-foreground font-body">Etsi ensin korttia valitun pelin tietokannasta. Jos sitä ei löydy, voit luoda korttitietueen käsin.</p>
+                    <h2 className="font-cinzel text-lg text-accent-gold">{t("collection.manualCardTitle")}</h2>
+                    <p className="mt-2 text-sm text-muted-foreground font-body">{t("collection.manualCardDescription")}</p>
                   </div>
                   <div className="flex gap-2">
-                    <Input value={manualTcgSearch} onChange={(e) => setManualTcgSearch(e.target.value)} placeholder="Etsi korttia nimellä…" className={archiveField}
+                    <Input value={manualTcgSearch} onChange={(e) => setManualTcgSearch(e.target.value)} placeholder={t("collection.searchCardPlaceholder")} className={archiveField}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleSearch(manualTcgSearch) } }} />
-                    <ArchiveButton type="button" onClick={() => handleSearch(manualTcgSearch)} disabled={!manualTcgSearch.trim() || searching} icon={searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}>Hae</ArchiveButton>
+                    <ArchiveButton type="button" onClick={() => handleSearch(manualTcgSearch)} disabled={!manualTcgSearch.trim() || searching} icon={searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}>{t("collection.search")}</ArchiveButton>
                   </div>
-                  <p className="text-xs text-muted-foreground">Haku käyttää valitun korttipelin omia lähteitä ja GameTablen korttikatalogia.</p>
+                  <p className="text-xs text-muted-foreground">{t("collection.cardSearchHelp")}</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div><Label className="text-accent-gold font-cinzel text-sm">Kortin nimi *</Label><Input value={manualTcg.name} onChange={(e) => setManualTcg({...manualTcg,name:e.target.value})} placeholder="Esim. Lightning Bolt" className={archiveField}/></div>
-                    <div><Label className="text-accent-gold font-cinzel text-sm">Setin nimi</Label><Input value={manualTcg.setName} onChange={(e) => setManualTcg({...manualTcg,setName:e.target.value})} placeholder="Setti / julkaisu" className={archiveField}/></div>
-                    <div><Label className="text-accent-gold font-cinzel text-sm">Settikoodi</Label><Input value={manualTcg.setCode} onChange={(e) => setManualTcg({...manualTcg,setCode:e.target.value})} className={archiveField}/></div>
-                    <div><Label className="text-accent-gold font-cinzel text-sm">Kortin numero</Label><Input value={manualTcg.collectorNumber} onChange={(e) => setManualTcg({...manualTcg,collectorNumber:e.target.value})} className={archiveField}/></div>
-                    <div><Label className="text-accent-gold font-cinzel text-sm">Harvinaisuus</Label><Input value={manualTcg.rarity} onChange={(e) => setManualTcg({...manualTcg,rarity:e.target.value})} className={archiveField}/></div>
-                    <div><Label className="text-accent-gold font-cinzel text-sm">Kieli</Label><Input value={manualTcg.language} onChange={(e) => setManualTcg({...manualTcg,language:e.target.value})} placeholder="Esim. FI, EN, JP" className={archiveField}/></div>
-                    <div><Label className="text-accent-gold font-cinzel text-sm">Kuvan URL</Label><Input value={manualTcg.imageUrl} onChange={(e) => setManualTcg({...manualTcg,imageUrl:e.target.value})} placeholder="https://…" className={archiveField}/></div>
-                    <div><Label className="text-accent-gold font-cinzel text-sm">Määrä</Label><Input type="number" min="1" value={manualTcg.quantity} onChange={(e) => setManualTcg({...manualTcg,quantity:e.target.value})} className={archiveField}/></div>
-                    <div><Label className="text-accent-gold font-cinzel text-sm">Kunto</Label><select value={manualTcg.condition} onChange={(e) => setManualTcg({...manualTcg,condition:e.target.value})} className={"h-10 w-full rounded-md border px-3 bg-background/40 " + archiveField}><option value="near_mint">Near Mint</option><option value="lightly_played">Lightly Played</option><option value="moderately_played">Moderately Played</option><option value="heavily_played">Heavily Played</option><option value="damaged">Damaged</option></select></div>
-                    <label className="flex items-center gap-2 self-end text-sm text-foreground pb-2"><input type="checkbox" checked={manualTcg.foil} onChange={(e) => setManualTcg({...manualTcg,foil:e.target.checked})}/>Foil</label>
+                    <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.cardName")} *</Label><Input value={manualTcg.name} onChange={(e) => setManualTcg({...manualTcg,name:e.target.value})} placeholder={t("collection.cardNamePlaceholder")} className={archiveField}/></div>
+                    <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.setName")}</Label><Input value={manualTcg.setName} onChange={(e) => setManualTcg({...manualTcg,setName:e.target.value})} placeholder={t("collection.setNamePlaceholder")} className={archiveField}/></div>
+                    <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.setCode")}</Label><Input value={manualTcg.setCode} onChange={(e) => setManualTcg({...manualTcg,setCode:e.target.value})} className={archiveField}/></div>
+                    <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.collectorNumber")}</Label><Input value={manualTcg.collectorNumber} onChange={(e) => setManualTcg({...manualTcg,collectorNumber:e.target.value})} className={archiveField}/></div>
+                    <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.rarity")}</Label><Input value={manualTcg.rarity} onChange={(e) => setManualTcg({...manualTcg,rarity:e.target.value})} className={archiveField}/></div>
+                    <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.language")}</Label><Input value={manualTcg.language} onChange={(e) => setManualTcg({...manualTcg,language:e.target.value})} placeholder={t("collection.languagePlaceholder")} className={archiveField}/></div>
+                    <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.imageUrl")}</Label><Input value={manualTcg.imageUrl} onChange={(e) => setManualTcg({...manualTcg,imageUrl:e.target.value})} placeholder="https://…" className={archiveField}/></div>
+                    <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.quantity")}</Label><Input type="number" min="1" value={manualTcg.quantity} onChange={(e) => setManualTcg({...manualTcg,quantity:e.target.value})} className={archiveField}/></div>
+                    <div><Label className="text-accent-gold font-cinzel text-sm">{t("collection.condition")}</Label><select value={manualTcg.condition} onChange={(e) => setManualTcg({...manualTcg,condition:e.target.value})} className={"h-10 w-full rounded-md border px-3 bg-background/40 " + archiveField}><option value="near_mint">Near Mint</option><option value="lightly_played">Lightly Played</option><option value="moderately_played">Moderately Played</option><option value="heavily_played">Heavily Played</option><option value="damaged">Damaged</option></select></div>
+                    <label className="flex items-center gap-2 self-end text-sm text-foreground pb-2"><input type="checkbox" checked={manualTcg.foil} onChange={(e) => setManualTcg({...manualTcg,foil:e.target.checked})}/>{t("collection.foil")}</label>
                   </div>
                   <div className="flex justify-end">
                     <ArchiveButton type="button" disabled={savingManualTcg || !manualTcg.name.trim() || Number(manualTcg.quantity) < 1}
@@ -921,14 +921,14 @@ export default function AddGamePage() {
                         setSavingManualTcg(true)
                         try {
                           const result = await addManualTCGCard({ game: tcgGame, name: manualTcg.name, setName: manualTcg.setName, setCode: manualTcg.setCode, collectorNumber: manualTcg.collectorNumber, rarity: manualTcg.rarity, language: manualTcg.language, imageUrl: manualTcg.imageUrl, quantity: Math.floor(Number(manualTcg.quantity)), condition: manualTcg.condition, foil: manualTcg.foil })
-                          if (!result.success) throw new Error(result.error || "Kortin lisääminen epäonnistui.")
+                          if (!result.success) throw new Error(result.error || t("collection.cardAddFailed"))
                           toast({title:t("common.success"),description:manualTcg.name + " lisätty kokoelmaan."})
                           router.push("/collection")
                         } catch (error) {
-                          toast({title:t("common.error"),description:error instanceof Error ? error.message : "Kortin lisääminen epäonnistui.",variant:"destructive"})
+                          toast({title:t("common.error"),description:error instanceof Error ? error.message : t("collection.cardAddFailed"),variant:"destructive"})
                         } finally { setSavingManualTcg(false) }
                       }}
-                      icon={savingManualTcg ? <Loader2 className="h-4 w-4 animate-spin"/> : <Plus className="h-4 w-4"/>}>Lisää kortti kokoelmaan</ArchiveButton>
+                      icon={savingManualTcg ? <Loader2 className="h-4 w-4 animate-spin"/> : <Plus className="h-4 w-4"/>}>{savingManualTcg ? t("collection.addingCard") : t("collection.addCard")}</ArchiveButton>
                   </div>
                 </div>
               ) : (
