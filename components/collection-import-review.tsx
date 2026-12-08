@@ -539,32 +539,13 @@ export function CollectionImportReview({
                 <div key={item.id} className="rounded-lg border border-accent-gold/20 bg-background/40 p-3 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-medium text-sm">{quantityValue || "–"} × {item.parsed_data.name ?? item.raw_text}</div>
+                      <div className="font-medium text-sm">{item.parsed_data.name ?? item.raw_text}</div>
                       <div className="text-xs text-muted-foreground mt-1">Alkuperäinen rivi: {item.raw_text}</div>
                     </div>
                     <Badge variant="outline" className={item.status === "accepted" || item.status === "imported" ? "border-green-600/40" : item.status === "unmatched" ? "border-destructive/40" : ""}>
                       {item.status === "matched" ? "Ehdotus löytyi" : item.status === "needs_review" ? "Tarkista" : item.status === "unmatched" ? "Ei osumaa" : item.status === "accepted" ? "Hyväksytty" : item.status === "imported" ? "Lisätty" : item.status === "rejected" ? "Hylätty" : item.status}
                     </Badge>
                   </div>
-
-                  {category === "miniatures" && !locked && item.status !== "failed" && (
-                    <label className="block text-xs text-muted-foreground">
-                      Kappalemäärä kokoelmaan
-                      <input
-                        type="number"
-                        min={1}
-                        max={999}
-                        step={1}
-                        inputMode="numeric"
-                        value={quantityValue}
-                        onChange={(event) => setQuantityDrafts((current) => ({ ...current, [item.id]: event.target.value }))}
-                        disabled={busy}
-                        aria-invalid={quantityInvalid}
-                        className={cn("mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground", quantityInvalid ? "border-destructive" : "border-input")}
-                      />
-                      <span className="mt-1 block">Tarkista tunnistettu määrä tai muuta se ennen hyväksyntää.</span>
-                    </label>
-                  )}
 
                   {!locked && item.status !== "failed" && (
                     <div className="space-y-2">
@@ -615,6 +596,24 @@ export function CollectionImportReview({
                             {typeof chosen?.candidate_data.modelCountMin === "number" && typeof chosen?.candidate_data.modelCountMax === "number" ? ` · ${chosen.candidate_data.modelCountMin}–${chosen.candidate_data.modelCountMax} models` : typeof chosen?.candidate_data.modelCountMin === "number" ? ` · ${chosen.candidate_data.modelCountMin}+ models` : ""}{typeof chosen?.candidate_data.basePoints === "number" && chosen.candidate_data.basePoints > 0 ? ` · ${chosen.candidate_data.basePoints} pts` : ""}
                           </div>
                         </div>
+                      )}
+                      {category === "miniatures" && !locked && item.status !== "failed" && (
+                        <label className="block text-xs text-muted-foreground">
+                          Kappalemäärä tähän yksikköön
+                          <input
+                            type="number"
+                            min={1}
+                            max={999}
+                            step={1}
+                            inputMode="numeric"
+                            value={quantityValue}
+                            onChange={(event) => setQuantityDrafts((current) => ({ ...current, [item.id]: event.target.value }))}
+                            disabled={busy}
+                            aria-invalid={quantityInvalid}
+                            className={cn("mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground", quantityInvalid ? "border-destructive" : "border-input")}
+                          />
+                          <span className="mt-1 block">Tunnistettu määrä säilyy oletuksena. Voit muuttaa sitä ennen hyväksyntää.</span>
+                        </label>
                       )}
                       {category === "board_game" && Array.isArray(chosen?.candidate_data.versions) && chosen.candidate_data.versions.length > 0 && (
                         <label className="block text-xs text-muted-foreground">
