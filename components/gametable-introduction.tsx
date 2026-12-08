@@ -6,6 +6,7 @@ import { createPortal } from "react-dom"
 import { useEffect, useState } from "react"
 import { Compass, Pause, Play, SkipForward, X } from "lucide-react"
 import { ArchiveFrame } from "@/components/archive-frame"
+import { useTranslations } from "@/lib/i18n"
 
 type Scene = {
   image: string
@@ -98,6 +99,7 @@ const SCENE_MOTIONS = ["gametable-zoom-in", "gametable-drift-right", "gametable-
 
 export function GameTableIntroduction({ locale = "fi", showTrigger = true }: { locale?: string; showTrigger?: boolean }) {
   const language = locale === "en" ? "en" : "fi"
+  const t = useTranslations()
   const copy = scenes[language]
   const [open, setOpen] = useState(false)
   const [sceneIndex, setSceneIndex] = useState(0)
@@ -181,7 +183,7 @@ export function GameTableIntroduction({ locale = "fi", showTrigger = true }: { l
         className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[var(--archive-gold,#d9b65c)]/60 bg-black/35 px-5 py-3 font-cinzel text-xs font-semibold uppercase tracking-[0.14em] text-[var(--archive-gold,#d9b65c)] shadow-lg backdrop-blur-sm transition-all hover:bg-[var(--archive-gold,#d9b65c)]/15 hover:border-[var(--archive-gold,#d9b65c)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--archive-gold,#d9b65c)]"
       >
         <Compass className="h-4 w-4" aria-hidden="true" />
-        {language === "fi" ? "Tutustu GameTableen" : "Discover GameTable"}
+        {t("nav.discoverGameTable")}
       </button>}
 
       {open && createPortal(
@@ -189,7 +191,7 @@ export function GameTableIntroduction({ locale = "fi", showTrigger = true }: { l
           className="fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden bg-black/85 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))] text-white backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label={language === "fi" ? "Tutustu GameTableen" : "Discover GameTable"}
+          aria-label={t("nav.discoverGameTable")}
         >
           <ArchiveFrame
             weight="regular"
