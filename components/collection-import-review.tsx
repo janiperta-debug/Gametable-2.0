@@ -366,6 +366,20 @@ export function CollectionImportReview({
 
   const handleAcceptAll = async () => {
     if (!batchId || busy) return
+    if (category === "miniatures") {
+      const invalidItem = items.find((item) =>
+        !["imported", "rejected", "failed"].includes(item.status) &&
+        (candidatesByItem.get(item.id)?.length ?? 0) > 0 &&
+        (() => {
+          const quantity = Number(quantityDrafts[item.id] ?? item.parsed_data.quantity ?? 1)
+          return !Number.isInteger(quantity) || quantity < 1 || quantity > 999
+        })(),
+      )
+      if (invalidItem) {
+        toast({ title: "Tarkista kappalemäärät", description: "Kaikkien hyväksyttävien rivien määrän pitää olla kokonaisluku väliltä 1–999.", variant: "destructive" })
+        return
+      }
+    }
     const selections = items.flatMap((item) => {
       if (["imported", "rejected", "failed"].includes(item.status)) return []
       const itemCandidates = candidatesByItem.get(item.id) ?? []
@@ -377,9 +391,6 @@ export function CollectionImportReview({
       const candidateChanged = !!selectedCandidateIds[item.id] && selectedCandidateIds[item.id] !== savedId
       const versionChanged = Object.prototype.hasOwnProperty.call(selectedVersionIds, item.id) && selectedVersionIds[item.id] !== ((item as any).selected_version_id ?? "")
       if (item.status === "accepted" && !quantityChanged && !candidateChanged && !versionChanged) return []
-      if (category === "miniatures" && (!Number.isInteger(quantity) || quantity < 1 || quantity > 999)) {
-        return [{ itemId: item.id, candidateId: chosenId, versionId: null, quantity }]
-      }
       return itemCandidates.some((candidate) => candidate.id === chosenId)
         ? [{
             itemId: item.id,
