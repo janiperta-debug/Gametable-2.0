@@ -669,7 +669,7 @@ export function CollectionImportReview({
                     </div>
                   )}
                   {!locked && itemCandidates.length === 0 && item.status !== "failed" && (
-                    <ArchiveCardButton onClick={() => handleDecision(item.id, "reject")} disabled={busy} icon={<X className="h-4 w-4" />}>Hylkää rivi</ArchiveCardButton>
+                    <ArchiveCardButton onClick={() => handleDecision(item.id, "reject")} disabled={busy} icon={<X className="h-4 w-4" />}>{t("collectionImport.ui.rejectRow")}</ArchiveCardButton>
                   )}
                 </div>
               )
