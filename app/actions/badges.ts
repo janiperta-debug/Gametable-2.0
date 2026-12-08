@@ -205,14 +205,16 @@ export async function getUserStats(userId: string, client?: any): Promise<{
     if (category === "miniature" || category === "miniatures") uniqueCategories.add("miniature")
   }
 
-  const [{ count: ownedCards, error: cardsError }, { count: ownedMiniatures, error: miniaturesError }] = await Promise.all([
+  const [{ count: ownedCards, error: cardsError }, { count: ownedMiniatures, error: miniaturesError }, { count: customMiniatures, error: customMiniaturesError }] = await Promise.all([
     supabase.from("tcg_collection").select("*", { count: "exact", head: true }).eq("user_id", userId),
     supabase.from("mini_army_units").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("owned", true),
+    supabase.from("user_miniatures").select("*", { count: "exact", head: true }).eq("user_id", userId),
   ])
   if (cardsError) throw new Error(cardsError.message)
   if (miniaturesError) throw new Error(miniaturesError.message)
+  if (customMiniaturesError) throw new Error(customMiniaturesError.message)
   if ((ownedCards || 0) > 0) uniqueCategories.add("tcg")
-  if ((ownedMiniatures || 0) > 0) uniqueCategories.add("miniature")
+  if ((ownedMiniatures || 0) + (customMiniatures || 0) > 0) uniqueCategories.add("miniature")
 
   // Get friend count (accepted friendships)
   const { count: friendCount } = await supabase
@@ -259,7 +261,7 @@ export async function getUserStats(userId: string, client?: any): Promise<{
   const eventStats = await getVerifiedEventStats(userId, supabase)
   return {
     ...eventStats,
-    game_count: (gameCount || 0) + (ownedCards || 0) + (ownedMiniatures || 0),
+    game_count: (gameCount || 0) + (ownedCards || 0) + (ownedMiniatures || 0) + (customMiniatures || 0),
     category_count: uniqueCategories.size,
     friend_count: friendCount || 0,
     events_hosted: eventsHosted || 0,
