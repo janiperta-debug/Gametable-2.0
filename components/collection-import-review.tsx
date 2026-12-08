@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Loader2, Upload, Check, X, RefreshCw } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { useI18n } from "@/lib/i18n"
 import { createClient as createSupabaseBrowserClient } from "@/lib/supabase/client"
 import { processPokemonCardImageImport } from "@/app/actions/pokemon-card-image-import"
 import { processTcgCardImageImport } from "@/app/actions/tcg-card-image-import"
@@ -65,6 +66,7 @@ export function CollectionImportReview({
   const [selectedVersionIds, setSelectedVersionIds] = useState<Record<string, string>>({})
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({})
   const { toast } = useToast()
+  const { t } = useI18n()
 
   const candidatesByItem = useMemo(() => {
     const grouped = new Map<string, Candidate[]>()
@@ -454,17 +456,17 @@ export function CollectionImportReview({
         </p>
         {(category === "board_game" || category === "rpg" || category === "miniatures" || (category === "tcg" && ["pokemon", "magic", "mtg", "yugioh", "lorcana", "flesh-and-blood", "fab", "riftbound", "digimon", "gundam", "star-wars-unlimited", "dragon-ball-fusion-world"].includes(tcgGame.toLowerCase()))) && !batchId && (
           <div className="rounded-lg border border-accent-gold/25 bg-background/30 p-3 space-y-2">
-            <div className="text-sm font-medium">{category === "rpg" ? "Tunnista roolipelikirjoja kuvista" : category === "board_game" ? "Tunnista lautapelejä kuvista" : category === "miniatures" ? "Tunnista miniatyyrejä kuvista" : `Tuo ${({ pokemon: "Pokémon", magic: "Magic: The Gathering", mtg: "Magic: The Gathering", yugioh: "Yu-Gi-Oh!", lorcana: "Disney Lorcana", fab: "Flesh and Blood", "flesh-and-blood": "Flesh and Blood", riftbound: "Riftbound", digimon: "Digimon Card Game", gundam: "Gundam Card Game", "star-wars-unlimited": "Star Wars: Unlimited", "dragon-ball-fusion-world": "Dragon Ball Super: Fusion World" } as Record<string, string>)[tcgGame.toLowerCase()]}-kortteja kuvasta`}</div>
-            <p className="text-xs text-muted-foreground">{category === "rpg" ? "Valitse enintään 10 kuvaa omistamiesi roolipelikirjojen kansista. Tekoäly tunnistaa kirjojen nimet, minkä jälkeen voit tarkistaa ja muokata nimilistaa ennen RPGGeek-hakua." : category === "board_game" ? "Valitse enintään 10 kuvaa kansista, laatikoista tai tuotelistoista. Tekoäly tunnistaa näkyvät pelit, minkä jälkeen voit tarkistaa ja muokata nimilistaa ennen BGG-hakua." : category === "miniatures" ? "Valitse enintään 10 kuvaa yksittäisistä miniatyyreistä, tuotepakkauksista tai armeijalistoista. Tekoäly tunnistaa yksikköehdotukset ja hakee ne valitun pelijärjestelmän katalogista. Tarkista ehdotukset ennen kokoelmaan lisäämistä." : "Voit kuvata useita kortteja samalla kertaa. Valitse enintään 10 kansiosivua kerralla joko laitteen kuvakirjastosta tai ottamalla uudet kuvat. Jokaisesta kuvasta tunnistetaan enintään 12 korttia. Tunnistetut kortit haetaan valitun pelin omasta korttilähteestä ja kootaan yhteen tarkistettavaan tuontierään."}</p>
+            <div className="text-sm font-medium">{category === "rpg" ? t("collectionImport.image.titleRpg") : category === "board_game" ? t("collectionImport.image.titleBoardGame") : category === "miniatures" ? t("collectionImport.image.titleMiniatures") : t("collectionImport.image.titleCards", { game: ({ pokemon: "Pokémon", magic: "Magic: The Gathering", mtg: "Magic: The Gathering", yugioh: "Yu-Gi-Oh!", lorcana: "Disney Lorcana", fab: "Flesh and Blood", "flesh-and-blood": "Flesh and Blood", riftbound: "Riftbound", digimon: "Digimon Card Game", gundam: "Gundam Card Game", "star-wars-unlimited": "Star Wars: Unlimited", "dragon-ball-fusion-world": "Dragon Ball Super: Fusion World" } as Record<string, string>)[tcgGame.toLowerCase()] ?? tcgGame })}</div>
+            <p className="text-xs text-muted-foreground">{category === "rpg" ? t("collectionImport.image.descriptionRpg") : category === "board_game" ? t("collectionImport.image.descriptionBoardGame") : category === "miniatures" ? t("collectionImport.image.descriptionMiniatures") : t("collectionImport.image.descriptionCards")}</p>
 
-            {imagePreviews.length > 0 && <div className="space-y-2"><div className="grid grid-cols-3 sm:grid-cols-5 gap-2">{imagePreviews.map((preview, index) => <div key={preview} className="relative"><img src={preview} alt={`Kansiosivu ${index + 1}`} className="h-28 w-full rounded-md object-contain bg-black/10" /><span className="text-[10px] text-muted-foreground">{index + 1}. kuva</span></div>)}</div><p className="text-xs text-muted-foreground">{imageFiles.length} kuvaa valittuna. Varmista, että kortit näkyvät kokonaan ja keräilynumerot ovat luettavissa.</p></div>}
+            {imagePreviews.length > 0 && <div className="space-y-2"><div className="grid grid-cols-3 sm:grid-cols-5 gap-2">{imagePreviews.map((preview, index) => <div key={preview} className="relative"><img src={preview} alt={`Kansiosivu ${index + 1}`} className="h-28 w-full rounded-md object-contain bg-black/10" /><span className="text-[10px] text-muted-foreground">{index + 1}. kuva</span></div>)}</div><p className="text-xs text-muted-foreground">{t("collectionImport.image.selectedCount", { count: imageFiles.length })}</p></div>}
             <ArchiveCardButton onClick={handleImageAnalyze} active fullWidth disabled={!imageFiles.length || busy} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}>
-              {busy ? "Tunnistetaan…" : category === "rpg" ? "Tunnista kirjat kuvista" : category === "board_game" ? "Tunnista pelit kuvista" : category === "miniatures" ? "Tunnista miniatyyrit kuvista" : "Tunnista kortit kuvasta"}
+              {busy ? t("collectionImport.image.analyzing") : category === "rpg" ? t("collectionImport.image.actionRpg") : category === "board_game" ? t("collectionImport.image.actionBoardGame") : category === "miniatures" ? t("collectionImport.image.actionMiniatures") : t("collectionImport.image.actionCards")}
             </ArchiveCardButton>
           </div>
         )}
         <label className="block text-xs text-muted-foreground">
-          {category === "rpg" ? "Lisää kirjojen kansikuvia tai nimikelista (kuvat enintään 10 kpl, TXT/CSV enintään 1 Mt)" : category === "miniatures" ? "Lisää miniatyyrikuvia tai yksikkölista (kuvat enintään 10 kpl, TXT/CSV enintään 1 Mt)" : "Lisää kuvia tai tiedosto (kuvat enintään 10 kpl, PDF enintään 20 Mt, TXT/CSV enintään 1 Mt)"}
+          {category === "rpg" ? t("collectionImport.image.fileLabelRpg") : category === "miniatures" ? t("collectionImport.image.fileLabelMiniatures") : category === "board_game" ? t("collectionImport.image.fileLabelBoardGame") : t("collectionImport.image.fileLabelCards")}
           <input
             type="file"
             accept={category === "rpg" ? "image/jpeg,image/png,image/webp,.txt,.csv,text/plain,text/csv" : "image/jpeg,image/png,image/webp,application/pdf,.pdf,.txt,.csv,text/plain,text/csv"}
@@ -489,7 +491,7 @@ export function CollectionImportReview({
         />
         {analysisError && !batchId && (
           <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive break-words">
-            Analysointi epäonnistui: {analysisError}
+            {t("collectionImport.image.analysisFailed")}: {analysisError}
           </div>
         )}
         {!batchId && (
