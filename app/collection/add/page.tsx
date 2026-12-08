@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { ArrowLeft, Search, ScanLine, Loader2, Plus, Minus, Star, Users, Clock, Puzzle } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { addGameToCollection, type AddGameResult } from "@/app/actions/games"
+import { saveRPGProductDetails } from "@/app/actions/rpg-products"
 import { addCardToCollection, addManualTCGCard } from "@/app/actions/tcg"
 import {
   addMiniatureToCollection,
@@ -177,6 +178,12 @@ export default function AddGamePage() {
     imageUrl: "",
   })
   const [savingManual, setSavingManual] = useState(false)
+  const [manualRpg, setManualRpg] = useState({
+    name: "", gameSystem: "", productType: "", edition: "", publisher: "",
+    authors: "", language: "", year: "", pageCount: "", isbn13: "",
+    seriesName: "", physicalFormat: "", imageUrl: "", description: "",
+  })
+  const [savingManualRpg, setSavingManualRpg] = useState(false)
   const [manualMiniature, setManualMiniature] = useState({
     name: "", systemName: "", factionName: "", unitType: "", modelCount: "1",
     pointsTotal: "", paintStatus: "unpainted" as PaintStatus, imageUrl: "", notes: "",
@@ -536,6 +543,63 @@ export default function AddGamePage() {
       })
     } finally {
       setSavingManual(false)
+    }
+  }
+
+  const handleManualRpgSubmit = async () => {
+    if (!manualRpg.name.trim()) {
+      toast({ title: t("common.error"), description: t("collection.nameRequired"), variant: "destructive" })
+      return
+    }
+    const year = manualRpg.year.trim() ? Number(manualRpg.year) : null
+    const pageCount = manualRpg.pageCount.trim() ? Number(manualRpg.pageCount) : null
+    if ((year !== null && (!Number.isInteger(year) || year < 0 || year > 9999)) ||
+        (pageCount !== null && (!Number.isInteger(pageCount) || pageCount < 1))) {
+      toast({ title: t("common.error"), description: t("collection.rpgInvalidNumbers"), variant: "destructive" })
+      return
+    }
+
+    setSavingManualRpg(true)
+    try {
+      const result = await addGameToCollection({
+        id: Date.now(),
+        name: manualRpg.name.trim(),
+        yearPublished: year,
+        minPlayers: null,
+        maxPlayers: null,
+        minPlaytime: null,
+        maxPlaytime: null,
+        rating: null,
+        image: manualRpg.imageUrl.trim() || null,
+        thumbnail: manualRpg.imageUrl.trim() || null,
+        description: manualRpg.description.trim() || null,
+        gameSystem: manualRpg.gameSystem.trim() || null,
+      }, "owned", "rpg", true)
+
+      if (result.error || !result.gameId) throw new Error(result.error || t("collection.addFailed"))
+
+      const detailsResult = await saveRPGProductDetails(result.gameId, {
+        product_type: manualRpg.productType,
+        edition: manualRpg.edition,
+        publisher: manualRpg.publisher,
+        authors: manualRpg.authors.split(",").map((value) => value.trim()).filter(Boolean),
+        language: manualRpg.language,
+        page_count: pageCount,
+        isbn_13: manualRpg.isbn13,
+        series_name: manualRpg.seriesName,
+        physical_format: manualRpg.physicalFormat,
+      })
+
+      if (!detailsResult.success) {
+        toast({ title: t("common.success"), description: t("collection.rpgAddedDetailsWarning"), variant: "default" })
+      } else {
+        toast({ title: t("common.success"), description: manualRpg.name.trim() + " " + t("collection.addedToCollection") })
+      }
+      router.push("/collection")
+    } catch (error) {
+      toast({ title: t("common.error"), description: error instanceof Error ? error.message : t("collection.addFailed"), variant: "destructive" })
+    } finally {
+      setSavingManualRpg(false)
     }
   }
 
@@ -970,6 +1034,45 @@ export default function AddGamePage() {
                         } finally { setSavingManualTcg(false) }
                       }}
                       icon={savingManualTcg ? <Loader2 className="h-4 w-4 animate-spin"/> : <Plus className="h-4 w-4"/>}>{savingManualTcg ? t("collection.addingCard") : t("collection.addCard")}</ArchiveButton>
+                  </div>
+                </div>
+              ) : selectedCategory === "rpg" ? (
+                <div className="mt-6 border-t border-accent-gold/20 pt-5">
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="font-cinzel text-lg font-semibold tracking-wider text-accent-gold">{t("collection.manualRpgTitle")}</h2>
+                      <p className="mt-2 font-body text-sm text-muted-foreground">{t("collection.manualRpgDescription")}</p>
+                    </div>
+                    <div>
+                      <Label htmlFor="manualRpgName" className="text-accent-gold font-cinzel text-sm">{t("collection.gameName")} *</Label>
+                      <Input id="manualRpgName" value={manualRpg.name} onChange={(e) => setManualRpg({...manualRpg,name:e.target.value})} placeholder={t("collection.rpgNamePlaceholder")} className={`mt-1 font-body ${archiveField}`}/>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><Label htmlFor="manualRpgSystem" className="text-accent-gold font-cinzel text-sm">{t("collection.rpgGameSystem")}</Label><Input id="manualRpgSystem" value={manualRpg.gameSystem} onChange={(e) => setManualRpg({...manualRpg,gameSystem:e.target.value})} placeholder={t("collection.rpgGameSystemPlaceholder")} className={`mt-1 font-body ${archiveField}`}/></div>
+                      <div><Label htmlFor="manualRpgProductType" className="text-accent-gold font-cinzel text-sm">{t("collection.rpgProductType")}</Label><Input id="manualRpgProductType" value={manualRpg.productType} onChange={(e) => setManualRpg({...manualRpg,productType:e.target.value})} placeholder={t("collection.rpgProductTypePlaceholder")} className={`mt-1 font-body ${archiveField}`}/></div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><Label htmlFor="manualRpgEdition" className="text-accent-gold font-cinzel text-sm">{t("collection.rpgEdition")}</Label><Input id="manualRpgEdition" value={manualRpg.edition} onChange={(e) => setManualRpg({...manualRpg,edition:e.target.value})} placeholder={t("collection.rpgEditionPlaceholder")} className={`mt-1 font-body ${archiveField}`}/></div>
+                      <div><Label htmlFor="manualRpgPublisher" className="text-accent-gold font-cinzel text-sm">{t("collection.rpgPublisher")}</Label><Input id="manualRpgPublisher" value={manualRpg.publisher} onChange={(e) => setManualRpg({...manualRpg,publisher:e.target.value})} placeholder={t("collection.rpgPublisherPlaceholder")} className={`mt-1 font-body ${archiveField}`}/></div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><Label htmlFor="manualRpgAuthors" className="text-accent-gold font-cinzel text-sm">{t("collection.rpgAuthors")}</Label><Input id="manualRpgAuthors" value={manualRpg.authors} onChange={(e) => setManualRpg({...manualRpg,authors:e.target.value})} placeholder={t("collection.rpgAuthorsPlaceholder")} className={`mt-1 font-body ${archiveField}`}/></div>
+                      <div><Label htmlFor="manualRpgLanguage" className="text-accent-gold font-cinzel text-sm">{t("collection.rpgLanguage")}</Label><Input id="manualRpgLanguage" value={manualRpg.language} onChange={(e) => setManualRpg({...manualRpg,language:e.target.value})} placeholder={t("collection.rpgLanguagePlaceholder")} className={`mt-1 font-body ${archiveField}`}/></div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><Label htmlFor="manualRpgYear" className="text-accent-gold font-cinzel text-sm">{t("collection.yearPublished")}</Label><Input id="manualRpgYear" type="number" min="0" max="9999" value={manualRpg.year} onChange={(e) => setManualRpg({...manualRpg,year:e.target.value})} placeholder="2024" className={`mt-1 font-body ${archiveField}`}/></div>
+                      <div><Label htmlFor="manualRpgPages" className="text-accent-gold font-cinzel text-sm">{t("collection.rpgPageCount")}</Label><Input id="manualRpgPages" type="number" min="1" value={manualRpg.pageCount} onChange={(e) => setManualRpg({...manualRpg,pageCount:e.target.value})} placeholder="256" className={`mt-1 font-body ${archiveField}`}/></div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><Label htmlFor="manualRpgIsbn" className="text-accent-gold font-cinzel text-sm">ISBN-13</Label><Input id="manualRpgIsbn" value={manualRpg.isbn13} onChange={(e) => setManualRpg({...manualRpg,isbn13:e.target.value})} placeholder="978…" className={`mt-1 font-body ${archiveField}`}/></div>
+                      <div><Label htmlFor="manualRpgSeries" className="text-accent-gold font-cinzel text-sm">{t("collection.rpgSeries")}</Label><Input id="manualRpgSeries" value={manualRpg.seriesName} onChange={(e) => setManualRpg({...manualRpg,seriesName:e.target.value})} placeholder={t("collection.rpgSeriesPlaceholder")} className={`mt-1 font-body ${archiveField}`}/></div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><Label htmlFor="manualRpgFormat" className="text-accent-gold font-cinzel text-sm">{t("collection.rpgPhysicalFormat")}</Label><Input id="manualRpgFormat" value={manualRpg.physicalFormat} onChange={(e) => setManualRpg({...manualRpg,physicalFormat:e.target.value})} placeholder={t("collection.rpgPhysicalFormatPlaceholder")} className={`mt-1 font-body ${archiveField}`}/></div>
+                      <div><Label htmlFor="manualRpgImage" className="text-accent-gold font-cinzel text-sm">{t("collection.imageUrl")}</Label><Input id="manualRpgImage" type="url" value={manualRpg.imageUrl} onChange={(e) => setManualRpg({...manualRpg,imageUrl:e.target.value})} placeholder="https://…" className={`mt-1 font-body ${archiveField}`}/></div>
+                    </div>
+                    <div><Label htmlFor="manualRpgDescription" className="text-accent-gold font-cinzel text-sm">{t("collection.description")}</Label><textarea id="manualRpgDescription" value={manualRpg.description} onChange={(e) => setManualRpg({...manualRpg,description:e.target.value})} placeholder={t("collection.rpgDescriptionPlaceholder")} className={`mt-1 w-full min-h-[100px] rounded-md px-3 py-2 text-sm font-body focus-visible:outline-none ${archiveField}`}/></div>
+                    <div className="flex justify-end pt-2"><ArchiveButton type="button" disabled={savingManualRpg || !manualRpg.name.trim()} onClick={handleManualRpgSubmit} icon={savingManualRpg ? <Loader2 className="h-4 w-4 animate-spin"/> : <Plus className="h-4 w-4"/>}>{savingManualRpg ? t("collection.addingRpg") : t("collection.addRpg")}</ArchiveButton></div>
                   </div>
                 </div>
               ) : selectedCategory === "miniature" ? (
