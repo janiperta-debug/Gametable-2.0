@@ -7,6 +7,7 @@ import type { MiniatureSearchResult, MiniatureSystem } from "@/app/api/miniature
 import type { MiniatureDetails } from "@/app/api/miniatures/details/route"
 import type { MiniatureArmyContext } from "@/lib/miniatures/army-resolver"
 import { buildMiniatureArmyUnitPayload } from "@/lib/miniatures/ownership"
+import { mapMiniaturePaintStatus } from "@/lib/miniatures/ownership"
 
 export type PaintStatus = "unpainted" | "primed" | "in_progress" | "painted" | "based"
 export type { MiniatureArmyContext } from "@/lib/miniatures/army-resolver"
@@ -192,6 +193,99 @@ export async function addMiniatureToCollection(
 
   const xpResult = await awardXP(user.id, "miniature_added", 5, insertedUnit.id)
   if (!xpResult.success) console.error("Miniature ownership was created but XP award failed:", xpResult.error)
+  return { success: true }
+}
+
+export interface AddUserMiniatureInput {
+  name: string
+  systemName?: string
+  factionName?: string
+  unitType?: string
+  modelCount: number
+  pointsTotal?: number | null
+  paintStatus: PaintStatus
+  imageUrl?: string
+  notes?: string
+}
+
+export async function addUserMiniatureToCollection(input: AddUserMiniatureInput) {
+  const name = input.name.trim()
+  if (!name) return { success: false, error: "Miniature name is required" }
+  if (!Number.isInteger(input.modelCount) || input.modelCount < 1) {
+    return { success: false, error: "Model count must be a positive integer" }
+  }
+  if (input.pointsTotal != null && (!Number.isInteger(input.pointsTotal) || input.pointsTotal < 0)) {
+    return { success: false, error: "Points must be a non-negative integer" }
+  }
+  const paintStatus = mapMiniaturePaintStatus(input.paintStatus)
+  if (!paintStatus) return { success: false, error: "Invalid miniature paint status" }
+
+  const imageUrl = input.imageUrl?.trim() || null
+  if (imageUrl) {
+    try {
+      const parsed = new URL(imageUrl)
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("Invalid protocol")
+    } catch {
+      return { success: false, error: "Image URL must be a valid HTTP or HTTPS URL" }
+    }
+  }
+
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "Not authenticated" }
+
+  const { data, error } = await supabase.from("user_miniatures").insert({
+    user_id: user.id,
+    name,
+    system_name: input.systemName?.trim() || null,
+    faction_name: input.factionName?.trim() || null,
+    unit_type: input.unitType?.trim() || null,
+    model_count: input.modelCount,
+    points_total: input.pointsTotal ?? null,
+    paint_status: paintStatus,
+    image_url: imageUrl,
+    notes: input.notes?.trim() || null,
+  }).select("id").single()
+
+  if (error || !data) {
+    console.error("Error adding custom miniature:", error)
+    return { success: false, error: error?.message || "Failed to add miniature" }
+  }
+
+  const xpResult = await awardXP(user.id, "miniature_added", 5, data.id)
+  if (!xpResult.success) console.error("Custom miniature was created but XP award failed:", xpResult.error)
+  return { success: true, id: data.id }
+}
+
+export async function updateUserMiniatureModelCount(
+  collectionEntryId: string,
+  delta: number,
+): Promise<{ success: boolean; error?: string }> {
+  if (!Number.isInteger(delta) || delta === 0) return { success: false, error: "Invalid model count change" }
+
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "Not authenticated" }
+
+  const { data: row, error: fetchError } = await supabase
+    .from("user_miniatures")
+    .select("id, model_count")
+    .eq("id", collectionEntryId)
+    .eq("user_id", user.id)
+    .maybeSingle()
+
+  if (fetchError) return { success: false, error: fetchError.message }
+  if (!row) return { success: false, error: "Custom miniature collection entry not found" }
+
+  const nextCount = row.model_count + delta
+  if (nextCount <= 0) {
+    const { error } = await supabase.from("user_miniatures").delete().eq("id", row.id).eq("user_id", user.id)
+    if (error) return { success: false, error: error.message }
+    return { success: true }
+  }
+
+  const { error } = await supabase.from("user_miniatures").update({ model_count: nextCount }).eq("id", row.id).eq("user_id", user.id)
+  if (error) return { success: false, error: error.message }
   return { success: true }
 }
 
