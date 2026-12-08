@@ -2121,6 +2121,7 @@
       "reviewStatus": "Odottaa tarkistusta",
       "relationships": "Ehdotetut suhteet",
       "selectedItemLabel": "Valitse hyväksyttävät kohteet"
-    }
+    },
+    "uploadPartial": "{{count}} tiedostoa lisättiin. {{message}}"
   }
 }
