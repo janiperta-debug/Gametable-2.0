@@ -177,7 +177,7 @@ export function ImportSection({ selectedCategory, onImportComplete, tcgGame = "m
       console.error("Import error:", error)
       toast({
         title: t("common.error"),
-        description: error instanceof Error ? error.message : (t("collection.importFailed") || "Import failed"),
+        description: error instanceof Error ? error.message : (t("collection.importFailed")),
         variant: "destructive",
       })
     } finally {
@@ -620,7 +620,7 @@ export function ImportSection({ selectedCategory, onImportComplete, tcgGame = "m
                   disabled={!bulkSelectedArmyId || importingBulk}
                   icon={importingBulk ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 >
-                  {t("collection.importToArmy") || "Import to selected Army"}
+                  {t("collection.importToArmy")}
                 </ArchiveCardButton>
               </>
             ) : (
@@ -647,7 +647,7 @@ export function ImportSection({ selectedCategory, onImportComplete, tcgGame = "m
                       )
                     }
                   >
-                    {t("collection.createAndImport") || "Create & Import"}
+                    {t("collection.createAndImport")}
                   </ArchiveCardButton>
                 </div>
               </>
