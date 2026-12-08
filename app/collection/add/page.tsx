@@ -934,6 +934,7 @@ export default function AddGamePage() {
               ) : (
               <div className="mt-6 border-t border-accent-gold/20 pt-5">
                 <div className="space-y-6">
+                  <h2 className="font-cinzel text-lg font-semibold tracking-wider text-accent-gold">{t("collection.manualEntry")}</h2>
                   <p className="font-body text-muted-foreground text-sm">
                     {t("collection.manualEntryDescription")}
                   </p>
