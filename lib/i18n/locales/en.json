@@ -101,7 +101,8 @@
     "logout": "Log Out",
     "login": "Log In",
     "register": "Register",
-    "guest": "Guest"
+    "guest": "Guest",
+    "discoverGameTable": "Discover GameTable"
   },
   "storeTeaser": {
     "status": "In planning",
@@ -1667,7 +1668,8 @@
       "title3": "tabletop gamers.",
       "subtitle": "The Manor opens its doors",
       "subtitleOpen": "The Manor is open",
-      "description": "From board gamers to roleplayers, miniature painters to card collectors — one manor for the entire hobby."
+      "description": "From board gamers to roleplayers, miniature painters to card collectors — one manor for the entire hobby.",
+      "featuresCta": "Explore Features"
     },
     "countdown": {
       "label": "Doors open",
