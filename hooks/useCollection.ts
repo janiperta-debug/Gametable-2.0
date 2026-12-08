@@ -211,6 +211,9 @@ export function useCollection() {
     if (miniWishlistResult.error) {
       console.error('Miniatures wishlist fetch error:', miniWishlistResult.error)
     }
+    if (userMiniaturesResult.error) {
+      console.error('Custom miniatures fetch error:', userMiniaturesResult.error)
+    }
 
     const miniatureRows = miniResult.data || []
     const armyIds = [...new Set(miniatureRows.map((row) => row.army_id).filter(Boolean))]
