@@ -109,7 +109,7 @@ export function useCollection() {
     const hostRows = expansionOnlyHostRows.map(attachExpansions)
     const mergedRows = [...directRows, ...hostRows]
 
-    const [tcgResult, miniResult, miniWishlistResult, rpgCatalogResult] = await Promise.all([
+    const [tcgResult, miniResult, miniWishlistResult, rpgCatalogResult, userMiniaturesResult] = await Promise.all([
       supabase
         .from('tcg_collection')
         .select(`
@@ -201,6 +201,11 @@ export function useCollection() {
       supabase
         .from('rpg_catalog_items')
         .select('game_id, rpg:rpg_catalog(id, name)'),
+      supabase
+        .from('user_miniatures')
+        .select('id, name, system_name, faction_name, unit_type, model_count, points_total, paint_status, image_url, notes, created_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false }),
     ])
 
     if (miniWishlistResult.error) {
@@ -243,6 +248,7 @@ export function useCollection() {
         userGames: mergedRows,
         tcgCollection: tcgResult.data || [],
         miniatureCollection,
+        userMiniatures: userMiniaturesResult.data || [],
         miniatureWishlist: miniWishlistResult.data || [],
         rpgCatalogItems: rpgCatalogResult.data || [],
       })
