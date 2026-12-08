@@ -422,7 +422,21 @@
     "quantityLabel": "Määrä:",
     "paintStatusLabel": "Maalauksen tila:",
     "minPlayersShort": "Min pelaajat",
-    "maxPlayersShort": "Max pelaajat"
+    "maxPlayersShort": "Max pelaajat",
+    "gameAdded": "on lisätty kokoelmaasi.",
+    "verifyFailed": "Vahvistus epäonnistui.",
+    "gameSystem": "Pelijärjestelmä",
+    "chooseGameSystem": "Valitse pelijärjestelmä ennen listan liittämistä ja analysointia.",
+    "cardGame": "Korttipeli",
+    "chooseCardGame": "Valitse korttipeli ennen listan liittämistä ja analysointia.",
+    "cameraStarting": "Kamera käynnistyy…",
+    "alignBarcode": "Kohdista viivakoodi kameran viivan kohdalle…",
+    "barcodeProcessing": "Viivakoodi luettu: {{barcode}}. Käsitellään…",
+    "barcodeReadTitle": "✓ Viivakoodi luettu",
+    "barcodeReadDescription": "Haetaan peliä ja lisätään se kokoelmaan…",
+    "cameraPermissionError": "Kameran käyttö ei onnistunut. Tarkista selaimen kameraoikeus.",
+    "cameraStartFailed": "Kameraa ei voitu käynnistää.",
+    "closeScanner": "Sulje skanneri"
   },
   "events": {
     "title": "Tapahtumat",
