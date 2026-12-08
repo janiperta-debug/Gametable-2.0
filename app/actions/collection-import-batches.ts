@@ -148,7 +148,7 @@ export async function getCollectionImportBatch(batchId: string) {
   }
 }
 
-export async function acceptAllImportItems(input: { batchId: string; selections: Array<{ itemId: string; candidateId: string; versionId?: string | null }> }) {
+export async function acceptAllImportItems(input: { batchId: string; selections: Array<{ itemId: string; candidateId: string; versionId?: string | null; quantity?: number }> }) {
   if (!input?.batchId || !Array.isArray(input.selections) || input.selections.length < 1 || input.selections.length > 500) {
     return { success: false as const, error: "No reviewable suggestions were selected" }
   }
@@ -158,7 +158,7 @@ export async function acceptAllImportItems(input: { batchId: string; selections:
 
   const db = createServiceClient()
   const { data: batch, error: batchError } = await db.from("collection_import_batches")
-    .select("id, status").eq("id", input.batchId).eq("user_id", user.id).maybeSingle()
+    .select("id, status, category").eq("id", input.batchId).eq("user_id", user.id).maybeSingle()
   if (batchError) return { success: false as const, error: batchError.message }
   if (!batch || batch.status !== "review") return { success: false as const, error: "Import batch is not awaiting review" }
 
@@ -173,14 +173,22 @@ export async function acceptAllImportItems(input: { batchId: string; selections:
     if (candidateError) throw new Error(candidateError.message)
     if (!candidate) throw new Error("A selected suggestion does not belong to its import row")
     const { data: item, error: itemError } = await db.from("collection_import_items")
-      .select("id, status").eq("id", selection.itemId).eq("batch_id", input.batchId).maybeSingle()
+      .select("id, status, parsed_data").eq("id", selection.itemId).eq("batch_id", input.batchId).maybeSingle()
     if (itemError) throw new Error(itemError.message)
     if (!item || ["imported", "failed", "rejected"].includes(item.status)) return false
+    if (batch.category === "miniatures" && selection.quantity !== undefined &&
+        (!Number.isInteger(selection.quantity) || selection.quantity < 1 || selection.quantity > 999)) {
+      throw new Error("Miniature quantity must be a whole number between 1 and 999")
+    }
+    const parsedData = item.parsed_data && typeof item.parsed_data === "object" ? item.parsed_data : {}
     const { error: updateError } = await db.from("collection_import_items").update({
       status: "accepted",
       selected_candidate_id: candidate.id,
       selected_version_id: selection.versionId ?? null,
       resolved_catalog_id: candidate.catalog_id,
+      ...(batch.category === "miniatures" && selection.quantity !== undefined
+        ? { parsed_data: { ...parsedData, quantity: selection.quantity } }
+        : {}),
       updated_at: new Date().toISOString(),
     }).eq("id", item.id)
     if (updateError) throw new Error(updateError.message)
@@ -195,6 +203,7 @@ export async function reviewCollectionImportItem(input: {
   decision: "accept" | "reject"
   candidateId?: string | null
   versionId?: string | null
+  quantity?: number
 }) {
   if (!input || typeof input.itemId !== "string" || !input.itemId.trim()) {
     return { success: false as const, error: "Invalid import item" }
@@ -210,7 +219,7 @@ export async function reviewCollectionImportItem(input: {
     const db = createServiceClient()
     const { data: item, error: itemError } = await db
       .from("collection_import_items")
-      .select("id, batch_id, status, batch:collection_import_batches!inner(user_id, status)")
+      .select("id, batch_id, status, parsed_data, batch:collection_import_batches!inner(user_id, status, category)")
       .eq("id", input.itemId)
       .eq("batch.user_id", user.id)
       .maybeSingle()
@@ -224,6 +233,12 @@ export async function reviewCollectionImportItem(input: {
     }
     if (["imported", "failed"].includes(item.status)) {
       return { success: false as const, error: "This import item can no longer be reviewed" }
+    }
+
+    const batchCategory = Array.isArray(item.batch) ? item.batch[0]?.category : (item.batch as any)?.category
+    if (input.decision === "accept" && batchCategory === "miniatures" && input.quantity !== undefined &&
+        (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 999)) {
+      return { success: false as const, error: "Miniature quantity must be a whole number between 1 and 999" }
     }
 
     let resolvedCatalogId: string | null = null
@@ -244,6 +259,7 @@ export async function reviewCollectionImportItem(input: {
       }
     }
 
+    const parsedData = item.parsed_data && typeof item.parsed_data === "object" ? item.parsed_data : {}
     const { error: updateError } = await db
       .from("collection_import_items")
       .update({
@@ -251,6 +267,9 @@ export async function reviewCollectionImportItem(input: {
         selected_candidate_id: input.decision === "accept" ? input.candidateId : null,
         selected_version_id: input.decision === "accept" ? input.versionId ?? null : null,
         resolved_catalog_id: resolvedCatalogId,
+        ...(input.decision === "accept" && batchCategory === "miniatures" && input.quantity !== undefined
+          ? { parsed_data: { ...parsedData, quantity: input.quantity } }
+          : {}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", item.id)
