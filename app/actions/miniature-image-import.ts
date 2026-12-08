@@ -26,6 +26,13 @@ const SYSTEM_NAMES: Record<string, string> = {
   sw_legion: "Star Wars: Legion",
   star_wars_shatterpoint: "Star Wars: Shatterpoint",
   marvel_crisis_protocol: "Marvel: Crisis Protocol",
+  infinity: "Infinity",
+  malifaux: "Malifaux",
+  necromunda: "Necromunda",
+  middle_earth_sbg: "Middle-earth Strategy Battle Game",
+  adeptus_titanicus: "Adeptus Titanicus",
+  legions_imperialis: "Legions Imperialis",
+  warhammer_underworlds: "Warhammer Underworlds",
 }
 
 export async function processMiniatureImageImport(input: { systemCode: string; storagePaths: string[] }) {
