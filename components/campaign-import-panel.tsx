@@ -177,7 +177,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
       await refreshBatches()
     } catch (uploadError) {
       const message = uploadError instanceof Error ? uploadError.message : t("campaignImport.uploadFailed")
-      setError(uploadedCount > 0 ? `${uploadedCount} tiedostoa lisättiin. ${message}` : message)
+      setError(uploadedCount > 0 ? t("campaignImport.uploadPartial", { count: uploadedCount, message }) : message)
       try { await refreshBatches() } catch { /* Keep the original upload error visible. */ }
     } finally {
       setBusy(false)
@@ -447,7 +447,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                           window.scrollTo({ top: 0, behavior: "smooth" })
                         }}
                       >
-                        Palaa kampanjan tietoihin
+                        {t("campaignImport.labels.backToCampaign")}
                       </ArchiveCardButton>
                       <p className="text-xs text-[var(--archive-gold,#d9b65c)]/85">{t("campaignImport.labels.approvalNote")}</p>
                       <div className="flex flex-wrap items-center gap-2">
@@ -455,7 +455,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                           {busy ? t("campaignImport.labels.saveBusy") : t("campaignImport.labels.importSelected", { count: selectedItemIds.length })}
                         </ArchiveCardButton>
                         <ArchiveCardButton disabled={busy || reviewItems.filter((item) => item.status === "needs_review").length === 0} onClick={() => setSelectedItemIds(reviewItems.filter((item) => item.status === "needs_review").map((item) => item.id))}>
-                          Valitse kaikki odottavat
+                          {t("campaignImport.labels.selectPending")}
                         </ArchiveCardButton>
                       </div>
                       {itemsLoading ? (
@@ -487,7 +487,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                                 {editingItemId === item.id ? (
                                   <div className="space-y-3 p-3">
                                     <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.labels.name")}</span><input value={editDraft.name} onChange={(event) => setEditDraft((draft) => ({ ...draft, name: event.target.value }))} maxLength={180} className="w-full rounded-md px-3 py-2" /></label>
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.labels.entityType")}</span><select value={editDraft.entityType} onChange={(event) => setEditDraft((draft) => ({ ...draft, entityType: event.target.value }))} className="w-full rounded-md px-3 py-2">{Object.keys(t("campaignImport.entityTypes", { returnObjects: true }) as Record<string, string>).map((value) => <option key={value} value={value}>{t(`campaignImport.entityTypes.${value}`)}</option>)}</select></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.labels.entityType")}</span><select value={editDraft.entityType} onChange={(event) => setEditDraft((draft) => ({ ...draft, entityType: event.target.value }))} className="w-full rounded-md px-3 py-2">{["character", "person", "location", "faction", "quest", "item", "creature", "history", "rule", "other"].map((value) => <option key={value} value={value}>{t(`campaignImport.entityTypes.${value}`)}</option>)}</select></label>
                                     <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.description")}</span><textarea value={editDraft.description} onChange={(event) => setEditDraft((draft) => ({ ...draft, description: event.target.value }))} rows={4} maxLength={10000} className="w-full rounded-md px-3 py-2" /></label>
                                     <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.labels.detailsJson")}</span><textarea value={editDraft.detailsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, detailsJson: event.target.value }))} rows={5} className="w-full rounded-md px-3 py-2 font-mono text-xs" /></label>
                                     <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.sourceQuote")}</span><textarea value={editDraft.quote} onChange={(event) => setEditDraft((draft) => ({ ...draft, quote: event.target.value }))} rows={2} maxLength={3000} className="w-full rounded-md px-3 py-2" /></label>
