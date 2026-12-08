@@ -87,23 +87,23 @@ export function CollectionImportReview({
   const handleTextFileChange = async (file?: File) => {
     if (!file) return
     if (file.size > 1024 * 1024) {
-      setAnalysisError("Tekstitiedoston enimmäiskoko on 1 Mt.")
+      setAnalysisError(t("collectionImport.ui.textFileTooLarge"))
       return
     }
     try {
       const text = await file.text()
-      if (!text.trim()) throw new Error("Tiedosto on tyhjä.")
+      if (!text.trim()) throw new Error(t("collectionImport.ui.emptyFile"))
       setSourceText(text)
       setAnalysisError(null)
     } catch (error) {
-      setAnalysisError(error instanceof Error ? error.message : "Tiedoston lukeminen epäonnistui.")
+      setAnalysisError(error instanceof Error ? error.message : t("collectionImport.ui.readFileFailed"))
     }
   }
 
   const handlePdfImport = async (file?: File) => {
     if (!file || busy || category !== "board_game") return
     if (file.type !== "application/pdf" || file.size > 20 * 1024 * 1024) {
-      setAnalysisError("Valitse enintään 20 Mt:n PDF-tiedosto.")
+      setAnalysisError(t("collectionImport.ui.invalidPdf"))
       return
     }
     setBusy(true)
@@ -111,7 +111,7 @@ export function CollectionImportReview({
     try {
       const supabase = createSupabaseBrowserClient()
       const { data: { user }, error: userError } = await supabase.auth.getUser()
-      if (userError || !user) throw new Error("Kirjaudu sisään ennen tiedoston tuontia.")
+      if (userError || !user) throw new Error(t("collectionImport.ui.loginBeforeFileImport"))
       const storagePath = `${user.id}/${crypto.randomUUID()}.pdf`
       const { error: uploadError } = await supabase.storage.from("collection-import-images").upload(storagePath, file, { contentType: "application/pdf", upsert: false })
       if (uploadError) throw new Error(uploadError.message)
@@ -119,11 +119,11 @@ export function CollectionImportReview({
       if (!processed.success) throw new Error(processed.error)
       await refreshBatch(processed.batchId)
       setBatchId(processed.batchId)
-      toast({ title: "PDF käsitelty", description: `${processed.itemCount} riviä poimittu, ${processed.candidateCount} tuotetietokantaosumaa tarkistettavaksi.` })
+      toast({ title: t("collectionImport.ui.pdfProcessed"), description: t("collectionImport.ui.pdfProcessedDescription", { items: processed.itemCount, matches: processed.candidateCount }) })
     } catch (error) {
-      const message = error instanceof Error ? error.message : "PDF-tuonti epäonnistui."
+      const message = error instanceof Error ? error.message : t("collectionImport.ui.pdfImportFailed")
       setAnalysisError(message)
-      toast({ title: "PDF-tuonti epäonnistui", description: message, variant: "destructive" })
+      toast({ title: t("collectionImport.ui.pdfImportFailed"), description: message, variant: "destructive" })
     } finally {
       setBusy(false)
     }
@@ -134,7 +134,7 @@ export function CollectionImportReview({
     const images = files.filter((file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type))
     if (images.length === files.length) {
       if (images.length > 10 || images.some((file) => file.size > 10 * 1024 * 1024)) {
-        setAnalysisError("Valitse enintään 10 kuvaa, kukin enintään 10 Mt.")
+        setAnalysisError(t("collectionImport.ui.tooManyOrLargeImages"))
         return
       }
       setImageFiles(images)
@@ -143,7 +143,7 @@ export function CollectionImportReview({
       return
     }
     if (files.length !== 1) {
-      setAnalysisError("Valitse joko useita kuvia tai yksi PDF-, TXT- tai CSV-tiedosto kerrallaan.")
+      setAnalysisError(t("collectionImport.ui.chooseImagesOrOneDocument"))
       return
     }
     const file = files[0]
@@ -151,14 +151,14 @@ export function CollectionImportReview({
     setImagePreviews([])
     if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
       if (category === "rpg") {
-        setAnalysisError("RPG-kokoelmassa luetteloidaan omistettuja kirjoja. Kampanja-PDF:t tuodaan kampanjatyökalussa.")
+        setAnalysisError(t("collectionImport.ui.rpgPdfNote"))
         return
       }
       await handlePdfImport(file)
     } else if (["text/plain", "text/csv", ""].includes(file.type) || /\.(txt|csv)$/i.test(file.name)) {
       await handleTextFileChange(file)
     } else {
-      setAnalysisError("Tiedostomuotoa ei tueta. Käytä kuvaa, PDF-, TXT- tai CSV-tiedostoa.")
+      setAnalysisError(t("collectionImport.ui.unsupportedFile"))
     }
   }
 
@@ -173,12 +173,12 @@ export function CollectionImportReview({
       if (!processed.success) throw new Error(processed.error)
       await refreshBatch(created.batch.id)
       setBatchId(created.batch.id)
-      toast({ title: "Lista analysoitu", description: `${processed.itemCount} riviä käsiteltävänä. Tarkista osumat ennen tuontia.` })
+      toast({ title: t("collectionImport.ui.listAnalyzed"), description: t("collectionImport.ui.listAnalyzedDescription", { count: processed.itemCount }) })
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Tuntematon virhe"
+      const message = error instanceof Error ? error.message : t("collectionImport.ui.unknownError")
       setAnalysisError(message)
       toast({
-        title: "Tuontia ei voitu analysoida",
+        title: t("collectionImport.ui.analysisFailed"),
         description: message,
         variant: "destructive",
       })
@@ -190,16 +190,16 @@ export function CollectionImportReview({
   const handleImageAnalyze = async () => {
     if (!imageFiles.length || busy) return
     if (imageFiles.length > 10) {
-      setAnalysisError("Voit valita enintään 10 kuvaa kerralla.")
+      setAnalysisError(t("collectionImport.ui.maxImages"))
       return
     }
     const invalidFile = imageFiles.find((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type))
     if (invalidFile) {
-      setAnalysisError("Käytä JPEG-, PNG- tai WebP-kuvia.")
+      setAnalysisError(t("collectionImport.ui.imageFormats"))
       return
     }
     if (imageFiles.some((file) => file.size > 10 * 1024 * 1024)) {
-      setAnalysisError("Yksittäisen kuvan enimmäiskoko on 10 Mt.")
+      setAnalysisError(t("collectionImport.ui.maxImageSize"))
       return
     }
     setBusy(true)
@@ -207,7 +207,7 @@ export function CollectionImportReview({
     try {
       const supabase = createSupabaseBrowserClient()
       const { data: { user }, error: userError } = await supabase.auth.getUser()
-      if (userError || !user) throw new Error("Kirjaudu sisään ennen kuvan tuontia.")
+      if (userError || !user) throw new Error(t("collectionImport.ui.loginBeforeImageImport"))
       const storagePaths: string[] = []
       for (const file of imageFiles) {
         const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"
@@ -231,7 +231,7 @@ export function CollectionImportReview({
         const recognizedNames = "recognizedNames" in processed && Array.isArray(processed.recognizedNames)
           ? processed.recognizedNames.filter((name): name is string => typeof name === "string" && name.trim().length > 0)
           : []
-        if (!recognizedNames.length) throw new Error(category === "rpg" ? "Kuvista ei löytynyt tunnistettavia kirjoja." : "Kuvista ei löytynyt lisättäviä pelinimiä.")
+        if (!recognizedNames.length) throw new Error(category === "rpg" ? t("collectionImport.ui.noBooksRecognized") : t("collectionImport.ui.noGamesRecognized"))
 
         // Both categories use the same flow: image recognition fills the
         // editable list; the user reviews it before catalog matching starts.
@@ -247,15 +247,15 @@ export function CollectionImportReview({
           return [base, additions.join("\n")].filter(Boolean).join(base ? "\n" : "")
         })
         toast({
-          title: category === "rpg" ? "Kirjat tunnistettu" : "Pelit tunnistettu",
+          title: category === "rpg" ? t("collectionImport.ui.booksRecognized") : t("collectionImport.ui.gamesRecognized"),
           description: `${recognizedNames.length} nimeä tunnistettu ${imageFiles.length} kuvasta. Tarkista ja muokkaa listaa ennen tuoterekisterihakua.`,
         })
       } else {
-        if (!("batchId" in processed)) throw new Error("Tuontierän luonti epäonnistui.")
+        if (!("batchId" in processed)) throw new Error(t("collectionImport.ui.batchCreationFailed"))
         await refreshBatch(processed.batchId)
         setBatchId(processed.batchId)
         toast({
-          title: category === "miniatures" ? "Miniatyyrien tunnistus valmis" : "Kortit tunnistettu",
+          title: category === "miniatures" ? t("collectionImport.ui.miniaturesRecognized") : t("collectionImport.ui.cardsRecognized"),
           description: category === "miniatures"
             ? `${processed.itemCount} nimikettä tunnistettu ${imageFiles.length} kuvasta. ${processed.candidateCount} katalogiosumaa tarkistettavaksi.`
             : processed.candidateCount > 0
@@ -266,7 +266,7 @@ export function CollectionImportReview({
     } catch (error) {
       const message = error instanceof Error ? error.message : "Tuntematon virhe"
       setAnalysisError(message)
-      toast({ title: "Kuvantunnistus epäonnistui", description: message, variant: "destructive" })
+      toast({ title: t("collectionImport.ui.imageRecognitionFailed"), description: message, variant: "destructive" })
     } finally {
       setBusy(false)
     }
@@ -276,7 +276,7 @@ export function CollectionImportReview({
     const item = items.find((entry) => entry.id === itemId)
     const quantity = Number(quantityDrafts[itemId] ?? item?.parsed_data.quantity ?? 1)
     if (decision === "accept" && category === "miniatures" && (!Number.isInteger(quantity) || quantity < 1 || quantity > 999)) {
-      toast({ title: "Tarkista kappalemäärä", description: "Määrän pitää olla kokonaisluku väliltä 1–999.", variant: "destructive" })
+      toast({ title: t("collectionImport.ui.checkQuantity"), description: t("collectionImport.ui.quantityRange"), variant: "destructive" })
       return
     }
     setBusy(true)
@@ -292,7 +292,7 @@ export function CollectionImportReview({
       }
       if (batchId) await refreshBatch(batchId)
     } catch (error) {
-      toast({ title: "Tallennus epäonnistui", description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
+      toast({ title: t("collectionImport.ui.saveFailed"), description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
     } finally {
       setBusy(false)
     }
@@ -309,7 +309,7 @@ export function CollectionImportReview({
     const response = await fetch(`/api/bgg/search?query=${encodeURIComponent(searchName)}`)
     const payload = await response.json()
     if (!response.ok || payload.error) {
-      throw new Error(payload.error || "BoardGameGeek-haku epäonnistui.")
+      throw new Error(payload.error || t("collectionImport.ui.bggSearchFailed"))
     }
     const bggResults = Array.isArray(payload.results) ? payload.results : []
     return searchCollectionImportItem({ itemId, searchName, bggResults })
@@ -336,11 +336,11 @@ export function CollectionImportReview({
       }
       await refreshBatch(batchId)
       toast({
-        title: "Tuoterekisterin haut valmiit",
+        title: t("collectionImport.ui.catalogSearchComplete"),
         description: `${found} ehdotusta löytyi. ${failed > 0 ? `${failed} hakua epäonnistui; tunnistetut tuotteet säilyivät ja haut voi uusia.` : "Voit tarkistaa osumat ja tarvittaessa hakea uudelleen."}`,
       })
     } catch (error) {
-      toast({ title: "Hakutulosten päivitys epäonnistui", description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
+      toast({ title: t("collectionImport.ui.searchRefreshFailed"), description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
     } finally {
       setBusy(false)
     }
@@ -356,11 +356,11 @@ export function CollectionImportReview({
       if (!result.success) throw new Error(result.error)
       await refreshBatch(batchId)
       toast({
-        title: result.candidateCount > 0 ? "Uusia ehdotuksia löytyi" : "Ei vieläkään osumia",
+        title: result.candidateCount > 0 ? t("collectionImport.ui.newMatchesFound") : t("collectionImport.ui.noMatchesYet"),
         description: result.candidateCount > 0 ? `${result.candidateCount} vaihtoehtoa tarkistettavaksi.` : "Voit muokata hakusanaa ja yrittää uudelleen.",
       })
     } catch (error) {
-      toast({ title: "Uusi haku epäonnistui", description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
+      toast({ title: t("collectionImport.ui.retrySearchFailed"), description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
     } finally {
       setBusy(false)
     }
@@ -378,7 +378,7 @@ export function CollectionImportReview({
         })(),
       )
       if (invalidItem) {
-        toast({ title: "Tarkista kappalemäärät", description: "Kaikkien hyväksyttävien rivien määrän pitää olla kokonaisluku väliltä 1–999.", variant: "destructive" })
+        toast({ title: t("collectionImport.ui.checkQuantities"), description: t("collectionImport.ui.allQuantitiesRange"), variant: "destructive" })
         return
       }
     }
@@ -413,7 +413,7 @@ export function CollectionImportReview({
       setQuantityDrafts({})
       toast({ title: "Ehdotukset hyväksytty", description: `${result.acceptedCount} ${category === "rpg" ? "kirjaa" : category === "board_game" ? "peliä" : category === "tcg" ? "korttia" : "yksikköä"} hyväksytty. Voit nyt lisätä ne kokoelmaan.` })
     } catch (error) {
-      toast({ title: "Massahyväksyntä epäonnistui", description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
+      toast({ title: t("collectionImport.ui.bulkAcceptFailed"), description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
     } finally {
       setBusy(false)
     }
@@ -433,7 +433,7 @@ export function CollectionImportReview({
       })
       if ((result.committedCount ?? 0) > 0) onImportComplete?.()
     } catch (error) {
-      toast({ title: "Tuonti epäonnistui", description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
+      toast({ title: t("collectionImport.ui.importFailed"), description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
     } finally {
       setBusy(false)
     }
