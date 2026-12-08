@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { BrowserMultiFormatReader, type IScannerControls } from "@zxing/browser"
 import { useToast } from "@/hooks/use-toast"
+import { useTranslations } from "@/lib/i18n"
 import { addGameToCollection } from "@/app/actions/games"
 import type { BGGGameDetails } from "@/lib/types/database"
 
@@ -29,7 +30,8 @@ export function BarcodeScanner({ onDetected, onClose, externalStatus }: Props) {
   const onDetectedRef = useRef(onDetected)
   const onCloseRef = useRef(onClose)
   const [error, setError] = useState<string | null>(null)
-  const [status, setStatus] = useState("Kamera käynnistyy…")
+  const t = useTranslations()
+  const [status, setStatus] = useState(t("collection.cameraStarting"))
   const { toast } = useToast()
 
   useEffect(() => {
@@ -48,7 +50,7 @@ export function BarcodeScanner({ onDetected, onClose, externalStatus }: Props) {
       if (!videoRef.current) return
 
       try {
-        setStatus("Kohdista viivakoodi kameran viivan kohdalle…")
+        setStatus(t("collection.alignBarcode"))
         const controls = await reader.decodeFromConstraints(
           {
             audio: false,
@@ -67,10 +69,10 @@ export function BarcodeScanner({ onDetected, onClose, externalStatus }: Props) {
               active = false
 
               const barcode = result.getText()
-              setStatus(`Viivakoodi luettu: ${barcode}. Käsitellään…`)
+              setStatus(t("collection.barcodeProcessing", { barcode }))
               toast({
-                title: "✓ Viivakoodi luettu",
-                description: "Haetaan peliä ja lisätään se kokoelmaan…",
+                title: t("collection.barcodeReadTitle"),
+                description: t("collection.barcodeReadDescription"),
               })
 
               // Do not stop the camera here. The parent owns the complete
@@ -95,8 +97,8 @@ export function BarcodeScanner({ onDetected, onClose, externalStatus }: Props) {
       } catch (scannerError) {
         console.error("Barcode scanner startup error:", scannerError)
         if (active) {
-          setError("Kameran käyttö ei onnistunut. Tarkista selaimen kameraoikeus.")
-          setStatus("Kameraa ei voitu käynnistää.")
+          setError(t("collection.cameraPermissionError"))
+          setStatus(t("collection.cameraStartFailed"))
         }
       }
     }
@@ -136,7 +138,7 @@ export function BarcodeScanner({ onDetected, onClose, externalStatus }: Props) {
         onClick={onClose}
         className="w-full rounded-md border border-accent-gold/30 px-3 py-2 text-sm font-body hover:bg-accent-gold/10"
       >
-        Sulje skanneri
+        {t("collection.closeScanner")}
       </button>
     </div>
   )
