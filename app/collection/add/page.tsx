@@ -22,6 +22,7 @@ import { addGameToCollection, type AddGameResult } from "@/app/actions/games"
 import { addCardToCollection, addManualTCGCard } from "@/app/actions/tcg"
 import {
   addMiniatureToCollection,
+  addUserMiniatureToCollection,
   createMiniatureArmy,
   getUserMiniatureArmies,
   type MiniatureArmyContext,
@@ -176,6 +177,11 @@ export default function AddGamePage() {
     imageUrl: "",
   })
   const [savingManual, setSavingManual] = useState(false)
+  const [manualMiniature, setManualMiniature] = useState({
+    name: "", systemName: "", factionName: "", unitType: "", modelCount: "1",
+    pointsTotal: "", paintStatus: "unpainted" as PaintStatus, imageUrl: "", notes: "",
+  })
+  const [savingManualMiniature, setSavingManualMiniature] = useState(false)
   const [manualTcg, setManualTcg] = useState({ name: "", setName: "", setCode: "", collectorNumber: "", rarity: "", language: "", imageUrl: "", quantity: "1", condition: "near_mint", foil: false })
   const [manualTcgSearch, setManualTcgSearch] = useState("")
   const [savingManualTcg, setSavingManualTcg] = useState(false)
@@ -530,6 +536,41 @@ export default function AddGamePage() {
       })
     } finally {
       setSavingManual(false)
+    }
+  }
+
+  const handleManualMiniatureSubmit = async () => {
+    if (!manualMiniature.name.trim()) {
+      toast({ title: t("common.error"), description: t("collection.nameRequired"), variant: "destructive" })
+      return
+    }
+    const modelCount = Number(manualMiniature.modelCount)
+    const pointsTotal = manualMiniature.pointsTotal.trim() ? Number(manualMiniature.pointsTotal) : null
+    if (!Number.isInteger(modelCount) || modelCount < 1 || (pointsTotal !== null && (!Number.isInteger(pointsTotal) || pointsTotal < 0))) {
+      toast({ title: t("common.error"), description: t("collection.miniatureInvalidNumbers"), variant: "destructive" })
+      return
+    }
+
+    setSavingManualMiniature(true)
+    try {
+      const result = await addUserMiniatureToCollection({
+        name: manualMiniature.name,
+        systemName: manualMiniature.systemName,
+        factionName: manualMiniature.factionName,
+        unitType: manualMiniature.unitType,
+        modelCount,
+        pointsTotal,
+        paintStatus: manualMiniature.paintStatus,
+        imageUrl: manualMiniature.imageUrl,
+        notes: manualMiniature.notes,
+      })
+      if (!result.success) throw new Error(result.error || t("collection.addFailed"))
+      toast({ title: t("common.success"), description: manualMiniature.name + " " + t("collection.addedToCollection") })
+      router.push("/collection")
+    } catch (error) {
+      toast({ title: t("common.error"), description: error instanceof Error ? error.message : t("collection.addFailed"), variant: "destructive" })
+    } finally {
+      setSavingManualMiniature(false)
     }
   }
 
@@ -929,6 +970,32 @@ export default function AddGamePage() {
                         } finally { setSavingManualTcg(false) }
                       }}
                       icon={savingManualTcg ? <Loader2 className="h-4 w-4 animate-spin"/> : <Plus className="h-4 w-4"/>}>{savingManualTcg ? t("collection.addingCard") : t("collection.addCard")}</ArchiveButton>
+                  </div>
+                </div>
+              ) : selectedCategory === "miniature" ? (
+                <div className="mt-6 border-t border-accent-gold/20 pt-5">
+                  <div className="space-y-5">
+                    <h2 className="font-cinzel text-lg font-semibold tracking-wider text-accent-gold">{t("collection.manualMiniatureTitle")}</h2>
+                    <p className="font-body text-sm text-muted-foreground">{t("collection.manualMiniatureDescription")}</p>
+                    <div>
+                      <Label htmlFor="manualMiniatureName" className="text-accent-gold font-cinzel text-sm">{t("collection.miniatureName")} *</Label>
+                      <Input id="manualMiniatureName" value={manualMiniature.name} onChange={(e) => setManualMiniature({...manualMiniature,name:e.target.value})} placeholder={t("collection.miniatureNamePlaceholder")} className={`mt-1 font-body ${archiveField}`}/>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><Label htmlFor="manualMiniatureSystem" className="text-accent-gold font-cinzel text-sm">{t("collection.miniatureSystem")}</Label><Input id="manualMiniatureSystem" value={manualMiniature.systemName} onChange={(e) => setManualMiniature({...manualMiniature,systemName:e.target.value})} placeholder={t("collection.miniatureSystemPlaceholder")} className={`mt-1 font-body ${archiveField}`}/></div>
+                      <div><Label htmlFor="manualMiniatureFaction" className="text-accent-gold font-cinzel text-sm">{t("collection.miniatureFaction")}</Label><Input id="manualMiniatureFaction" value={manualMiniature.factionName} onChange={(e) => setManualMiniature({...manualMiniature,factionName:e.target.value})} placeholder={t("collection.miniatureFactionPlaceholder")} className={`mt-1 font-body ${archiveField}`}/></div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><Label htmlFor="manualMiniatureType" className="text-accent-gold font-cinzel text-sm">{t("collection.miniatureUnitType")}</Label><Input id="manualMiniatureType" value={manualMiniature.unitType} onChange={(e) => setManualMiniature({...manualMiniature,unitType:e.target.value})} placeholder={t("collection.miniatureUnitTypePlaceholder")} className={`mt-1 font-body ${archiveField}`}/></div>
+                      <div><Label htmlFor="manualMiniatureCount" className="text-accent-gold font-cinzel text-sm">{t("collection.modelCount")}</Label><Input id="manualMiniatureCount" type="number" min="1" step="1" value={manualMiniature.modelCount} onChange={(e) => setManualMiniature({...manualMiniature,modelCount:e.target.value})} className={`mt-1 font-body ${archiveField}`}/></div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><Label htmlFor="manualMiniaturePoints" className="text-accent-gold font-cinzel text-sm">{t("collection.pointsValue")}</Label><Input id="manualMiniaturePoints" type="number" min="0" step="1" value={manualMiniature.pointsTotal} onChange={(e) => setManualMiniature({...manualMiniature,pointsTotal:e.target.value})} placeholder={t("collection.pointsOptional")} className={`mt-1 font-body ${archiveField}`}/></div>
+                      <div><Label htmlFor="manualMiniaturePaint" className="text-accent-gold font-cinzel text-sm">{t("collection.paintStatusLabel")}</Label><select id="manualMiniaturePaint" value={manualMiniature.paintStatus} onChange={(e) => setManualMiniature({...manualMiniature,paintStatus:e.target.value as PaintStatus})} className={`mt-1 h-10 w-full rounded-md border px-3 bg-background/40 ${archiveField}`}><option value="unpainted">{t("collection.unpainted")}</option><option value="primed">{t("collection.primed")}</option><option value="in_progress">{t("collection.inProgress")}</option><option value="painted">{t("collection.painted")}</option><option value="based">{t("collection.based")}</option></select></div>
+                    </div>
+                    <div><Label htmlFor="manualMiniatureImage" className="text-accent-gold font-cinzel text-sm">{t("collection.imageUrl")}</Label><Input id="manualMiniatureImage" type="url" value={manualMiniature.imageUrl} onChange={(e) => setManualMiniature({...manualMiniature,imageUrl:e.target.value})} placeholder="https://…" className={`mt-1 font-body ${archiveField}`}/></div>
+                    <div><Label htmlFor="manualMiniatureNotes" className="text-accent-gold font-cinzel text-sm">{t("collection.description")}</Label><textarea id="manualMiniatureNotes" value={manualMiniature.notes} onChange={(e) => setManualMiniature({...manualMiniature,notes:e.target.value})} placeholder={t("collection.miniatureNotesPlaceholder")} className={`mt-1 w-full min-h-[100px] rounded-md px-3 py-2 text-sm font-body focus-visible:outline-none ${archiveField}`}/></div>
+                    <div className="flex justify-end pt-2"><ArchiveButton type="button" disabled={savingManualMiniature || !manualMiniature.name.trim()} onClick={handleManualMiniatureSubmit} icon={savingManualMiniature ? <Loader2 className="h-4 w-4 animate-spin"/> : <Plus className="h-4 w-4"/>}>{savingManualMiniature ? t("collection.addingMiniature") : t("collection.addMiniature")}</ArchiveButton></div>
                   </div>
                 </div>
               ) : (
