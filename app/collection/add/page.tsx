@@ -645,7 +645,7 @@ export default function AddGamePage() {
                   {barcodeCandidate && selectedGame && (
                     <div className="flex items-center justify-between gap-3 rounded-lg border border-accent-gold/20 bg-accent-gold/5 px-3 py-2">
                       <p className="text-xs text-muted-foreground font-body">
-                        Löytyikö tämä peli viivakoodilla? Vahvista tunnistus, jotta GameTable muistaa yhdistelmän jatkossa.
+                        {t("collection.barcodeConfirmPrompt")}
                       </p>
                       <ArchiveButton
                         type="button"
@@ -661,7 +661,7 @@ export default function AddGamePage() {
                               }),
                             })
                             const data = await response.json()
-                            if (!response.ok) throw new Error(data.error || "Vahvistus epäonnistui")
+                            if (!response.ok) throw new Error(data.error || t("collection.verifyFailed"))
                             setBarcodeCandidate(null)
                             toast({ title: t("common.success"), description: t("collection.barcodeConfirmed") })
                           } catch (error) {
@@ -674,7 +674,7 @@ export default function AddGamePage() {
                         }}
                         className="shrink-0"
                       >
-                        Vahvista
+                        {t("collection.confirm")}
                       </ArchiveButton>
                     </div>
                   )}
@@ -922,7 +922,7 @@ export default function AddGamePage() {
                         try {
                           const result = await addManualTCGCard({ game: tcgGame, name: manualTcg.name, setName: manualTcg.setName, setCode: manualTcg.setCode, collectorNumber: manualTcg.collectorNumber, rarity: manualTcg.rarity, language: manualTcg.language, imageUrl: manualTcg.imageUrl, quantity: Math.floor(Number(manualTcg.quantity)), condition: manualTcg.condition, foil: manualTcg.foil })
                           if (!result.success) throw new Error(result.error || t("collection.cardAddFailed"))
-                          toast({title:t("common.success"),description:manualTcg.name + " lisätty kokoelmaan."})
+                          toast({title:t("common.success"),description:manualTcg.name + " " + t("collection.gameAdded")})
                           router.push("/collection")
                         } catch (error) {
                           toast({title:t("common.error"),description:error instanceof Error ? error.message : t("collection.cardAddFailed"),variant:"destructive"})
