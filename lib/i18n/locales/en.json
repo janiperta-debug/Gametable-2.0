@@ -449,7 +449,21 @@
     "barcodeReadDescription": "Finding the game and adding it to your collection…",
     "cameraPermissionError": "Could not access the camera. Check your browser's camera permission.",
     "cameraStartFailed": "The camera could not be started.",
-    "closeScanner": "Close scanner"
+    "closeScanner": "Close scanner",
+    "decrease": "Decrease quantity",
+    "increase": "Increase quantity",
+    "importFailed": "Import failed",
+    "importToArmy": "Import to selected army",
+    "createAndImport": "Create & import",
+    "armySelected": "Army {{name}} selected.",
+    "createArmyFailed": "Unable to create army.",
+    "createArmyBeforeAdd": "Create an army context before adding this miniature.",
+    "selectArmyBeforeAdd": "Select an army context before adding this miniature.",
+    "nearMint": "Near Mint",
+    "lightlyPlayed": "Lightly Played",
+    "moderatelyPlayed": "Moderately Played",
+    "heavilyPlayed": "Heavily Played",
+    "damaged": "Damaged"
   },
   "events": {
     "title": "Events",
