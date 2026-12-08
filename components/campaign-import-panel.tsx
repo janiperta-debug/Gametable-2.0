@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { useI18n } from "@/lib/i18n"
 import { ArchiveCard, ArchiveCardButton, ArchiveCardContent, ArchiveCardHeader, ArchiveCardTitle } from "@/components/archive-frame"
 import { ArchiveDivider } from "@/components/archive-divider"
 import { FileText, Image as ImageIcon, Loader2, Upload, X } from "lucide-react"
@@ -47,19 +48,6 @@ type CampaignImportItem = {
   reviewReason: string | null
 }
 
-const ENTITY_TYPE_LABELS: Record<string, string> = {
-  character: "Pelaajahahmo",
-  person: "Henkilö",
-  location: "Paikka",
-  faction: "Ryhmittymä",
-  quest: "Tehtävä",
-  item: "Esine",
-  creature: "Olento",
-  history: "Historia",
-  rule: "Sääntö",
-  other: "Muu kohde",
-}
-
 type ImportBatch = {
   id: string
   status: string
@@ -69,22 +57,13 @@ type ImportBatch = {
   created_at: string
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  uploaded: "Odottaa käsittelyä",
-  processing: "Käsittelyssä",
-  review: "Tarkistettavana",
-  completed: "Valmis",
-  partial: "Osittain valmis",
-  failed: "Epäonnistui",
-  cancelled: "Peruttu",
-}
-
 export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { eventId: string; finalizeOnComplete?: boolean }) {
   const router = useRouter()
+  const { t } = useI18n()
   const [files, setFiles] = useState<File[]>([])
   const [batches, setBatches] = useState<ImportBatch[]>([])
   const [busy, setBusy] = useState(false)
-  const [processingLabel, setProcessingLabel] = useState("Lisätään lähteitä…")
+  const [processingLabel, setProcessingLabel] = useState(t("campaignImport.addSourcesBusy"))
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [extractionSummary, setExtractionSummary] = useState("")
@@ -110,7 +89,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
       if (result.success) setBatches(result.batches as ImportBatch[])
       else setError(result.error)
     }).catch((loadError) => {
-      if (active) setError(loadError instanceof Error ? loadError.message : "Tuontierien lataaminen epäonnistui.")
+      if (active) setError(loadError instanceof Error ? loadError.message : t("campaignImport.batchesLoadFailed"))
     }).finally(() => {
       if (active) setLoading(false)
     })
@@ -121,19 +100,19 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
     const next = Array.from(selected ?? [])
     setError("")
     if (next.length > MAX_FILES) {
-      setError(`Voit lisätä yhteen tuontierään enintään ${MAX_FILES} tiedostoa.`)
+      setError(t("campaignImport.tooManyFiles", { count: MAX_FILES }))
       setFiles([])
       return
     }
     const invalid = next.find((file) => !ALLOWED_TYPES.includes(file.type))
     if (invalid) {
-      setError(`Tiedostotyyppi ei ole sallittu: ${invalid.name}`)
+      setError(t("campaignImport.invalidType", { name: invalid.name }))
       setFiles([])
       return
     }
     const oversized = next.find((file) => file.size <= 0 || file.size > MAX_FILE_SIZE)
     if (oversized) {
-      setError(`Tiedoston ${oversized.name} koko ei ole sallittu. Enimmäiskoko on 25 Mt.`)
+      setError(t("campaignImport.invalidSize", { name: oversized.name }))
       setFiles([])
       return
     }
@@ -143,14 +122,14 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
   const handleUpload = async () => {
     if (!files.length || busy) return
     setBusy(true)
-    setProcessingLabel("Lisätään lähteitä…")
+    setProcessingLabel(t("campaignImport.addSourcesBusy"))
     setError("")
     let uploadedCount = 0
 
     try {
       const supabase = createClient()
       const { data: { user }, error: userError } = await supabase.auth.getUser()
-      if (userError || !user) throw new Error("Kirjaudu sisään ennen lähdetiedostojen lisäämistä.")
+      if (userError || !user) throw new Error(t("campaignImport.loginRequired"))
 
       const created = await createCampaignImportBatch(eventId)
       if (!created.success) throw new Error(created.error)
@@ -181,23 +160,23 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
       const pdfOnly = files.every((file) => file.type === "application/pdf")
       const imageOnly = files.every((file) => file.type.startsWith("image/"))
       setFiles([])
-      if (pdfOnly || imageOnly) setProcessingLabel("Kartanon henkilökunta tunnistaa aineistoa…")
+      if (pdfOnly || imageOnly) setProcessingLabel(t("campaignImport.recognizing"))
       if (pdfOnly) {
         const processed = await processCampaignImportBatch(created.batch.id)
         if (!processed.success) throw new Error(processed.error)
-        setExtractionSummary(`PDF-käsittely valmis: ${processed.count} ehdotusta odottaa tarkistusta.`)
+        setExtractionSummary(t("campaignImport.pdfDone", { count: processed.count }))
         if (processed.errors?.length) setError(processed.errors.join(" "))
       } else if (imageOnly) {
         const processed = await recognizeCampaignImages(created.batch.id)
         if (!processed.success) throw new Error(processed.error)
-        setExtractionSummary(`Kuvien tunnistus valmis: ${processed.count} ehdotusta odottaa tarkistusta.`)
+        setExtractionSummary(t("campaignImport.imagesDone", { count: processed.count }))
         if (processed.errors?.length) setError(processed.errors.join(" "))
       } else {
-        setExtractionSummary("Aineisto tallennettiin. PDF- ja kuvatiedostot tunnistetaan tällä hetkellä erillisinä tuontierinä. Lisää sekamuotoinen aineisto erissä tiedostotyypin mukaan.")
+        setExtractionSummary(t("campaignImport.mixedFiles"))
       }
       await refreshBatches()
     } catch (uploadError) {
-      const message = uploadError instanceof Error ? uploadError.message : "Lähdetiedostojen lisääminen epäonnistui."
+      const message = uploadError instanceof Error ? uploadError.message : t("campaignImport.uploadFailed")
       setError(uploadedCount > 0 ? `${uploadedCount} tiedostoa lisättiin. ${message}` : message)
       try { await refreshBatches() } catch { /* Keep the original upload error visible. */ }
     } finally {
@@ -214,16 +193,16 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
       if (status === "review") {
         const result = await analyzeCampaignImportBatch(batchId)
         if (!result.success) throw new Error(result.error)
-        setExtractionSummary(`Aineiston käsittely valmis. ${result.count} ehdotusta odottaa tarkistusta.`)
+        setExtractionSummary(t("campaignImport.batchAnalyzeDone", { count: result.count }))
       } else {
         const result = await processCampaignImportBatch(batchId)
         if (!result.success) throw new Error(result.error)
-        setExtractionSummary(`Aineiston käsittely valmis: ${result.count} ehdotusta odottaa tarkistusta.`)
+        setExtractionSummary(t("campaignImport.batchProcessDone", { count: result.count }))
         if (result.errors?.length) setError(result.errors.join(" "))
       }
       await refreshBatches()
     } catch (processError) {
-      setError(processError instanceof Error ? processError.message : "Aineiston käsittely epäonnistui.")
+      setError(processError instanceof Error ? processError.message : t("campaignImport.processFailed"))
       try { await refreshBatches() } catch { /* Keep the original error visible. */ }
     } finally {
       setBusy(false)
@@ -247,10 +226,10 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
       const result = await getCampaignImportItems(batchId)
       if (!result.success) throw new Error(result.error)
       setReviewItems(result.items as CampaignImportItem[])
-      if (result.items.length === 0) setError("Tästä tuontierästä ei löytynyt tarkistettavia ehdotuksia.")
+      if (result.items.length === 0) setError(t("campaignImport.noReviewItemsBatch"))
     } catch (loadError) {
       setExpandedItemsBatchId(null)
-      setError(loadError instanceof Error ? loadError.message : "Ehdotusten lataaminen epäonnistui.")
+      setError(loadError instanceof Error ? loadError.message : t("campaignImport.suggestionsLoadFailed"))
     } finally {
       setItemsLoading(false)
     }
@@ -280,13 +259,13 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
         details = JSON.parse(editDraft.detailsJson)
         if (!details || typeof details !== "object" || Array.isArray(details)) throw new Error()
       } catch {
-        throw new Error("Lisätietojen pitää olla kelvollista JSON-muotoista objektia.")
+        throw new Error(t("campaignImport.invalidDetailsJson"))
       }
       try {
         relationships = JSON.parse(editDraft.relationshipsJson)
         if (!Array.isArray(relationships)) throw new Error()
       } catch {
-        throw new Error("Suhteiden pitää olla kelvollinen JSON-muotoinen lista.")
+        throw new Error(t("campaignImport.invalidRelationshipsJson"))
       }
       const result = await updateCampaignImportItem(batchId, itemId, {
         name: editDraft.name,
@@ -300,9 +279,9 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
       const refreshed = await getCampaignImportItems(batchId)
       if (refreshed.success) setReviewItems(refreshed.items as CampaignImportItem[])
       setEditingItemId(null)
-      setExtractionSummary("Ehdotuksen muutokset tallennettiin. Voit nyt hyväksyä korjatun version.")
+      setExtractionSummary(t("campaignImport.editSaved"))
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Ehdotuksen tallentaminen epäonnistui.")
+      setError(saveError instanceof Error ? saveError.message : t("campaignImport.saveSuggestionFailed"))
     } finally {
       setBusy(false)
     }
@@ -314,15 +293,15 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
     setError("")
     try {
       const result = await approveCampaignImportItems(batchId, selectedItemIds)
-      if (!result.success) throw new Error(result.error || "Kohteiden siirto kampanjaan epäonnistui.")
-      setExtractionSummary(`Kampanjaan lisättiin ${result.imported} kohdetta. ${result.remaining ? `${result.remaining} ehdotusta odottaa vielä tarkistusta.` : "Tuontierä on valmis."}`)
+      if (!result.success) throw new Error(result.error || t("campaignImport.approveFailed"))
+      setExtractionSummary(t("campaignImport.approvedSummary", { imported: result.imported, remainingText: result.remaining ? t("campaignImport.remainingItems", { count: result.remaining }) : t("campaignImport.batchReady") }))
       window.dispatchEvent(new Event("gametable:campaign-world-updated"))
       setSelectedItemIds([])
       const refreshed = await getCampaignImportItems(batchId)
       if (refreshed.success) setReviewItems(refreshed.items as CampaignImportItem[])
       await refreshBatches()
     } catch (approveError) {
-      setError(approveError instanceof Error ? approveError.message : "Kohteiden siirto kampanjaan epäonnistui.")
+      setError(approveError instanceof Error ? approveError.message : t("campaignImport.approveFailed"))
       try {
         const refreshed = await getCampaignImportItems(batchId)
         if (refreshed.success) setReviewItems(refreshed.items as CampaignImportItem[])
@@ -343,7 +322,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
       if (!result.success) throw new Error(result.error)
       router.push(`/events/${result.eventId}`)
     } catch (finalizeError) {
-      setError(finalizeError instanceof Error ? finalizeError.message : "Kampanjan viimeistely epäonnistui.")
+      setError(finalizeError instanceof Error ? finalizeError.message : t("campaignImport.finalizeFailed"))
     } finally {
       setBusy(false)
     }
@@ -358,7 +337,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
       if (!result.success) throw new Error(result.error)
       await refreshBatches()
     } catch (cancelError) {
-      setError(cancelError instanceof Error ? cancelError.message : "Tuontierän peruminen epäonnistui.")
+      setError(cancelError instanceof Error ? cancelError.message : t("campaignImport.cancelFailed"))
     } finally {
       setBusy(false)
     }
@@ -391,7 +370,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                   {file.type.startsWith("image/") ? <ImageIcon className="h-4 w-4 shrink-0 text-accent-gold" /> : <FileText className="h-4 w-4 shrink-0 text-accent-gold" />}
                   <span className="min-w-0 flex-1 truncate">{file.name}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">{(file.size / (1024 * 1024)).toFixed(1)} Mt</span>
-                  <button type="button" disabled={busy} onClick={() => setFiles((current) => current.filter((item) => item !== file))} className="rounded p-1 text-muted-foreground hover:text-foreground" aria-label={`Poista ${file.name} valinnasta`}>
+                  <button type="button" disabled={busy} onClick={() => setFiles((current) => current.filter((item) => item !== file))} className="rounded p-1 text-muted-foreground hover:text-foreground" aria-label={t("campaignImport.removeFile", { name: file.name })}>
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -400,7 +379,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
           )}
 
           <ArchiveCardButton onClick={handleUpload} active fullWidth disabled={!files.length || busy} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}>
-            {busy ? processingLabel : `Lisää ${files.length || ""} lähdettä tuontierään`}
+            {busy ? processingLabel : t("campaignImport.addSources", { count: files.length })}
           </ArchiveCardButton>
         </div>
 
@@ -422,20 +401,20 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium">{new Date(batch.created_at).toLocaleString("fi-FI")}</span>
-                      <ArchiveCardTitle className="text-xs">{STATUS_LABELS[batch.status] ?? batch.status}</ArchiveCardTitle>
+                      <ArchiveCardTitle className="text-xs">{t(`campaignImport.statuses.${batch.status}`, { defaultValue: batch.status })}</ArchiveCardTitle>
                     </div>
-                    <p className="mt-1 text-xs">{batch.source_count} lähdettä · {batch.item_count} poimittua kohdetta</p>
+                    <p className="mt-1 text-xs">{t("campaignImport.labels.sourceCount", { count: batch.source_count, items: batch.item_count })}</p>
                     {batch.error_message && <p className="mt-1 text-xs">{batch.error_message}</p>}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {["uploaded", "failed"].includes(batch.status) && batch.source_count > 0 && (
                       <ArchiveCardButton active disabled={busy} onClick={() => handleProcessBatch(batch.id, batch.status)}>
-                        {busy ? "Käsitellään…" : "Käsittele aineisto"}
+                        {busy ? t("campaignImport.labels.processing") : t("campaignImport.labels.process")}
                       </ArchiveCardButton>
                     )}
                     {batch.status === "review" && batch.item_count === 0 && (
                       <ArchiveCardButton active disabled={busy} onClick={() => handleProcessBatch(batch.id, "review")}>
-                        {busy ? "Tunnistetaan…" : "Tunnista aineisto"}
+                        {busy ? t("campaignImport.labels.recognizing") : t("campaignImport.labels.recognize")}
                       </ArchiveCardButton>
                     )}
                     {batch.item_count > 0 && (
@@ -446,7 +425,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                       >
                         {itemsLoading && expandedItemsBatchId === batch.id
                           ? <Loader2 className="h-4 w-4 animate-spin" />
-                          : expandedItemsBatchId === batch.id ? "Piilota ehdotukset" : "Tarkista ehdotukset"}
+                          : expandedItemsBatchId === batch.id ? t("campaignImport.labels.hideSuggestions") : t("campaignImport.labels.reviewSuggestions")}
                       </ArchiveCardButton>
                     )}
                     {["uploaded", "review", "failed"].includes(batch.status) && (
@@ -460,7 +439,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                       <ArchiveDivider />
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <ArchiveCardTitle>Tunnistetut ehdotukset</ArchiveCardTitle>
-                        <ArchiveCardTitle className="text-xs">{reviewItems.length} ehdotusta</ArchiveCardTitle>
+                        <ArchiveCardTitle className="text-xs">{t("campaignImport.labels.suggestionCount", { count: reviewItems.length })}</ArchiveCardTitle>
                       </div>
                       <ArchiveCardButton
                         onClick={() => {
@@ -474,7 +453,7 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                       <p className="text-xs text-[var(--archive-gold,#d9b65c)]/85">Valitse hyväksymäsi kohteet. Ne lisätään kampanjan tietopankkiin pelinjohtajan yksityisinä tietoina.</p>
                       <div className="flex flex-wrap items-center gap-2">
                         <ArchiveCardButton active disabled={busy || selectedItemIds.length === 0} onClick={() => handleApproveSelected(batch.id)}>
-                          {busy ? "Tallennetaan…" : `Tuo valitut kampanjaan (${selectedItemIds.length})`}
+                          {busy ? t("campaignImport.labels.saveBusy") : t("campaignImport.labels.importSelected", { count: selectedItemIds.length })}
                         </ArchiveCardButton>
                         <ArchiveCardButton disabled={busy || reviewItems.filter((item) => item.status === "needs_review").length === 0} onClick={() => setSelectedItemIds(reviewItems.filter((item) => item.status === "needs_review").map((item) => item.id))}>
                           Valitse kaikki odottavat
@@ -492,14 +471,14 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                                 <input
                                   type="checkbox"
                                   className="h-4 w-4 accent-amber-500"
-                                  aria-label={`Valitse ${item.name}`}
+                                  aria-label={t("campaignImport.selectItem", { name: item.name })}
                                   checked={selectedItemIds.includes(item.id)}
                                   disabled={item.status === "imported" || busy}
                                   onChange={(event) => setSelectedItemIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))}
                                   onClick={(event) => event.stopPropagation()}
                                 />
                                 <span className="min-w-0 flex-1 text-sm font-medium">{item.name}</span>
-                                <ArchiveCardTitle className="text-xs">{ENTITY_TYPE_LABELS[item.entityType] ?? item.entityType}</ArchiveCardTitle>
+                                <ArchiveCardTitle className="text-xs">{t(`campaignImport.entityTypes.${item.entityType}`, { defaultValue: item.entityType })}</ArchiveCardTitle>
                                 {item.status === "imported" && <ArchiveCardTitle className="text-xs">Kampanjassa</ArchiveCardTitle>}
                               </summary>
                               <div className="mt-3 space-y-3 text-sm text-[var(--archive-gold,#d9b65c)]">
@@ -508,20 +487,20 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                                 )}
                                 {editingItemId === item.id ? (
                                   <div className="space-y-3 p-3">
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Nimi</span><input value={editDraft.name} onChange={(event) => setEditDraft((draft) => ({ ...draft, name: event.target.value }))} maxLength={180} className="w-full rounded-md px-3 py-2" /></label>
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Kohteen tyyppi</span><select value={editDraft.entityType} onChange={(event) => setEditDraft((draft) => ({ ...draft, entityType: event.target.value }))} className="w-full rounded-md px-3 py-2">{Object.entries(ENTITY_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Kuvaus</span><textarea value={editDraft.description} onChange={(event) => setEditDraft((draft) => ({ ...draft, description: event.target.value }))} rows={4} maxLength={10000} className="w-full rounded-md px-3 py-2" /></label>
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Lisätiedot (JSON)</span><textarea value={editDraft.detailsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, detailsJson: event.target.value }))} rows={5} className="w-full rounded-md px-3 py-2 font-mono text-xs" /></label>
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Lähteestä tunnistettu tekstikatkelma</span><textarea value={editDraft.quote} onChange={(event) => setEditDraft((draft) => ({ ...draft, quote: event.target.value }))} rows={2} maxLength={3000} className="w-full rounded-md px-3 py-2" /></label>
-                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">Ehdotetut suhteet (JSON-lista)</span><textarea value={editDraft.relationshipsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, relationshipsJson: event.target.value }))} rows={5} className="w-full rounded-md px-3 py-2 font-mono text-xs" /></label>
-                                    <div className="flex flex-wrap gap-2"><ArchiveCardButton active disabled={busy} onClick={() => handleSaveEdit(batch.id, item.id)}>{busy ? "Tallennetaan…" : "Tallenna muutokset"}</ArchiveCardButton><ArchiveCardButton disabled={busy} onClick={() => setEditingItemId(null)}>Peruuta muokkaus</ArchiveCardButton></div>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.labels.name")}</span><input value={editDraft.name} onChange={(event) => setEditDraft((draft) => ({ ...draft, name: event.target.value }))} maxLength={180} className="w-full rounded-md px-3 py-2" /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.labels.entityType")}</span><select value={editDraft.entityType} onChange={(event) => setEditDraft((draft) => ({ ...draft, entityType: event.target.value }))} className="w-full rounded-md px-3 py-2">{Object.entries(ENTITY_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.description")}</span><textarea value={editDraft.description} onChange={(event) => setEditDraft((draft) => ({ ...draft, description: event.target.value }))} rows={4} maxLength={10000} className="w-full rounded-md px-3 py-2" /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.labels.detailsJson")}</span><textarea value={editDraft.detailsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, detailsJson: event.target.value }))} rows={5} className="w-full rounded-md px-3 py-2 font-mono text-xs" /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.sourceQuote")}</span><textarea value={editDraft.quote} onChange={(event) => setEditDraft((draft) => ({ ...draft, quote: event.target.value }))} rows={2} maxLength={3000} className="w-full rounded-md px-3 py-2" /></label>
+                                    <label className="block space-y-1"><span className="text-xs font-medium text-accent-gold">{t("campaignImport.labels.relationshipsJson")}</span><textarea value={editDraft.relationshipsJson} onChange={(event) => setEditDraft((draft) => ({ ...draft, relationshipsJson: event.target.value }))} rows={5} className="w-full rounded-md px-3 py-2 font-mono text-xs" /></label>
+                                    <div className="flex flex-wrap gap-2"><ArchiveCardButton active disabled={busy} onClick={() => handleSaveEdit(batch.id, item.id)}>{busy ? t("campaignImport.labels.saveBusy") : t("campaignImport.labels.saveChanges")}</ArchiveCardButton><ArchiveCardButton disabled={busy} onClick={() => setEditingItemId(null)}>Peruuta muokkaus</ArchiveCardButton></div>
                                   </div>
                                 ) : (
                                   <>
                                     {item.description && <p className="whitespace-pre-wrap">{item.description}</p>}
                                 {Object.keys(item.details).length > 0 && (
                                   <div className="space-y-1">
-                                    <div className="text-xs font-medium text-accent-gold">Lisätiedot</div>
+                                    <div className="text-xs font-medium text-accent-gold">{t("campaignImport.labels.details")}</div>
                                     {Object.entries(item.details).map(([key, value]) => (
                                       <div key={key} className="break-words text-xs">
                                         <span className="text-[var(--archive-gold,#d9b65c)]/70">{key}: </span>
@@ -531,19 +510,19 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
                                   </div>
                                 )}
                                 <div className="space-y-1">
-                                  <div className="text-xs font-medium text-accent-gold">Lähde</div>
-                                  <p className="mt-1 text-xs">{item.sourceName}{item.page ? ` · sivu ${item.page}` : ""}</p>
+                                  <div className="text-xs font-medium text-accent-gold">{t("campaignImport.source")}</div>
+                                  <p className="mt-1 text-xs">{item.sourceName}{item.page ? ` · ${t("campaignImport.page", { page: item.page })}` : ""}</p>
                                   {item.quote && <blockquote className="mt-2 border-l-2 border-accent-gold/60 pl-2 text-xs italic text-[var(--archive-gold,#d9b65c)]/85">”{item.quote}”</blockquote>}
                                 </div>
                                 <ArchiveDivider />
                                 <div className="flex flex-wrap gap-3 text-xs">
                                   {item.confidence !== null && <span>Varmuusarvio: {Math.round(item.confidence * 100)} %</span>}
-                                  <span>Tila: {item.status === "needs_review" ? "Odottaa tarkistusta" : item.status}</span>
+                                  <span>{t("campaignImport.itemStatus", { status: item.status === "needs_review" ? t("campaignImport.pendingReview") : item.status })}</span>
                                 </div>
                                 {item.reviewReason && <p className="text-xs text-amber-400">{item.reviewReason}</p>}
                                 {item.relationships.length > 0 && (
                                   <div className="space-y-1">
-                                    <div className="text-xs font-medium text-accent-gold">Ehdotetut suhteet</div>
+                                    <div className="text-xs font-medium text-accent-gold">{t("campaignImport.labels.relationships")}</div>
                                     {item.relationships.map((relationship, index) => (
                                       <p key={index} className="text-xs">{relationship.targetName} · {relationship.relationshipType}{relationship.description ? ` — ${relationship.description}` : ""}</p>
                                     ))}
@@ -569,15 +548,15 @@ export function CampaignImportPanel({ eventId, finalizeOnComplete = false }: { e
             <div className="text-sm font-medium text-accent-gold">Muodosta kampanjatapahtuma</div>
             <p className="text-sm text-muted-foreground">Kun olet tuonut haluamasi kohteet kampanjan tietopankkiin, viimeistele tämä valmistelu oikeaksi kampanjatapahtumaksi.</p>
             <label className="block space-y-1 text-sm">
-              <span className="text-accent-gold">Kampanjan nimi</span>
-              <input value={campaignTitle} onChange={(event) => setCampaignTitle(event.target.value)} maxLength={120} placeholder="Esim. Varjot sumusuolla" className="w-full rounded-md px-3 py-2" />
+              <span className="text-accent-gold">{t("campaignImport.campaignName")}</span>
+              <input value={campaignTitle} onChange={(event) => setCampaignTitle(event.target.value)} maxLength={120} placeholder={t("campaignImport.campaignNamePlaceholder")} className="w-full rounded-md px-3 py-2" />
             </label>
             <label className="block space-y-1 text-sm">
-              <span className="text-accent-gold">Kuvaus (valinnainen)</span>
-              <textarea value={campaignDescription} onChange={(event) => setCampaignDescription(event.target.value)} maxLength={5000} rows={3} placeholder="Kampanjan lyhyt esittely pelaajille…" className="w-full rounded-md border border-accent-gold/25 bg-background px-3 py-2 text-foreground" />
+              <span className="text-accent-gold">{t("campaignImport.optionalDescription")}</span>
+              <textarea value={campaignDescription} onChange={(event) => setCampaignDescription(event.target.value)} maxLength={5000} rows={3} placeholder={t("campaignImport.campaignDescriptionPlaceholder")} className="w-full rounded-md border border-accent-gold/25 bg-background px-3 py-2 text-foreground" />
             </label>
             <ArchiveCardButton active fullWidth disabled={busy || campaignTitle.trim().length < 3} onClick={handleFinalizeCampaign} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : undefined}>
-              {busy ? "Viimeistellään kampanjaa…" : "Luo kampanjatapahtuma"}
+              {busy ? t("campaignImport.finalizeBusy") : t("campaignImport.createEvent")}
             </ArchiveCardButton>
           </ArchiveCardContent></ArchiveCard>
         )}
