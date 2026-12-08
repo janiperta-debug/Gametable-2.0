@@ -481,7 +481,8 @@
     "miniatureInvalidNumbers": "Check the model count and points value.",
     "addingMiniature": "Adding…",
     "addMiniature": "Add miniature",
-    "customEntry": "Custom entry"
+    "customEntry": "Custom entry",
+    "modelCountUnit": "models"
   },
   "events": {
     "title": "Events",
