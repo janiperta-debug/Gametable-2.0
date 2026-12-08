@@ -1,5 +1,4 @@
 /* Manual entry heading and collection list cleanup. */
 div.mb-6.flex.justify-center:has([role="tablist"]) { display: none !important; }
-.space-y-6 > p.font-body.text-muted-foreground.text-sm:first-child::before { content: "MANUAALINEN LISÄYS"; display: block; margin-bottom: .75rem; color: hsl(var(--accent-gold)); font-family: var(--font-cinzel), serif; font-size: 1rem; line-height: 1.5rem; font-weight: 600; letter-spacing: .08em; }
 article.group.min-w-0.py-3 > div > div.min-w-0.flex-1 > div.flex.min-w-0.items-start.gap-2 > button,
 article.group.min-w-0.py-3 > div > div.min-w-0.flex-1 > div.mt-3.flex.min-w-0.flex-wrap.items-center.gap-2 > button:last-child { display: none !important; }
