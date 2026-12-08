@@ -436,7 +436,21 @@
     "barcodeReadDescription": "Haetaan peliä ja lisätään se kokoelmaan…",
     "cameraPermissionError": "Kameran käyttö ei onnistunut. Tarkista selaimen kameraoikeus.",
     "cameraStartFailed": "Kameraa ei voitu käynnistää.",
-    "closeScanner": "Sulje skanneri"
+    "closeScanner": "Sulje skanneri",
+    "decrease": "Vähennä määrää",
+    "increase": "Lisää määrää",
+    "importFailed": "Tuonti epäonnistui",
+    "importToArmy": "Tuo valittuun armeijaan",
+    "createAndImport": "Luo ja tuo",
+    "armySelected": "Armeija {{name}} valittu.",
+    "createArmyFailed": "Armeijan luominen epäonnistui.",
+    "createArmyBeforeAdd": "Luo armeijakokoonpano ennen tämän miniatyyrin lisäämistä.",
+    "selectArmyBeforeAdd": "Valitse armeijakokoonpano ennen tämän miniatyyrin lisäämistä.",
+    "nearMint": "Lähes uudenveroinen",
+    "lightlyPlayed": "Vähän pelattu",
+    "moderatelyPlayed": "Kohtalaisesti pelattu",
+    "heavilyPlayed": "Paljon pelattu",
+    "damaged": "Vaurioitunut"
   },
   "events": {
     "title": "Tapahtumat",
