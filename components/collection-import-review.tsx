@@ -264,7 +264,7 @@ export function CollectionImportReview({
         })
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Tuntematon virhe"
+      const message = error instanceof Error ? error.message : t("collectionImport.ui.unknownError")
       setAnalysisError(message)
       toast({ title: t("collectionImport.ui.imageRecognitionFailed"), description: message, variant: "destructive" })
     } finally {
@@ -337,7 +337,7 @@ export function CollectionImportReview({
       await refreshBatch(batchId)
       toast({
         title: t("collectionImport.ui.catalogSearchComplete"),
-        description: `${found} ehdotusta löytyi. ${failed > 0 ? `${failed} hakua epäonnistui; tunnistetut tuotteet säilyivät ja haut voi uusia.` : "Voit tarkistaa osumat ja tarvittaessa hakea uudelleen."}`,
+        description: failed > 0 ? t("collectionImport.ui.catalogSearchWithFailures", { found, failed }) : t("collectionImport.ui.catalogSearchSuccess", { found }),
       })
     } catch (error) {
       toast({ title: t("collectionImport.ui.searchRefreshFailed"), description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
@@ -357,7 +357,7 @@ export function CollectionImportReview({
       await refreshBatch(batchId)
       toast({
         title: result.candidateCount > 0 ? t("collectionImport.ui.newMatchesFound") : t("collectionImport.ui.noMatchesYet"),
-        description: result.candidateCount > 0 ? `${result.candidateCount} vaihtoehtoa tarkistettavaksi.` : "Voit muokata hakusanaa ja yrittää uudelleen.",
+        description: result.candidateCount > 0 ? t("collectionImport.ui.matchesToReview", { count: result.candidateCount }) : t("collectionImport.ui.editSearchAndRetry"),
       })
     } catch (error) {
       toast({ title: t("collectionImport.ui.retrySearchFailed"), description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
@@ -411,7 +411,7 @@ export function CollectionImportReview({
       setSelectedCandidateIds({})
       setSelectedVersionIds({})
       setQuantityDrafts({})
-      toast({ title: "Ehdotukset hyväksytty", description: `${result.acceptedCount} ${category === "rpg" ? "kirjaa" : category === "board_game" ? "peliä" : category === "tcg" ? "korttia" : "yksikköä"} hyväksytty. Voit nyt lisätä ne kokoelmaan.` })
+      toast({ title: t("collectionImport.ui.suggestionsAccepted"), description: t("collectionImport.ui.suggestionsAcceptedDescription", { count: result.acceptedCount, category: t(`collectionImport.ui.category.${category}`) }) })
     } catch (error) {
       toast({ title: t("collectionImport.ui.bulkAcceptFailed"), description: error instanceof Error ? error.message : "Tuntematon virhe", variant: "destructive" })
     } finally {
@@ -428,8 +428,8 @@ export function CollectionImportReview({
       setCommitted(true)
       await refreshBatch(batchId)
       toast({
-        title: result.failedCount ? "Tuonti osittain valmis" : "Tuonti valmis",
-        description: `${result.committedCount ?? 0} lisätty, ${result.failedCount ?? 0} epäonnistui.`,
+        title: result.failedCount ? t("collectionImport.ui.importPartiallyComplete") : t("collectionImport.ui.importComplete"),
+        description: t("collectionImport.ui.importResult", { added: result.committedCount ?? 0, failed: result.failedCount ?? 0 }),
       })
       if ((result.committedCount ?? 0) > 0) onImportComplete?.()
     } catch (error) {
@@ -446,20 +446,14 @@ export function CollectionImportReview({
     <div className="space-y-4">
       <div className="space-y-2">
         <p className="text-sm text-muted-foreground font-body">
-          {category === "tcg"
-            ? "Liitä korttilista. Jokainen rivi täsmäytetään GameTablen korttitietokantaan, ja voit tarkistaa ehdotukset ennen kokoelmaan lisäämistä."
-            : category === "miniatures"
-              ? "Liitä miniatyyri- tai armeijalista. Tarkista yksikköehdotukset ennen kuin ne lisätään omistamaasi kokoelmaan."
-              : category === "rpg"
-                ? "Liitä omistamiesi roolipelikirjojen lista. Kirjat täsmäytetään RPGGeekin ja GameTablen RPG-tuoterekisteriin. Tarkista ehdotukset ennen kokoelmaan lisäämistä."
-                : "Liitä lautapelilista. Tuotteet täsmäytetään GameTablen lautapelirekisteriin. Tarkista ehdotukset ennen kokoelmaan lisäämistä."}
+          {t(`collectionImport.ui.intro.${category}`)}
         </p>
         {(category === "board_game" || category === "rpg" || category === "miniatures" || (category === "tcg" && ["pokemon", "magic", "mtg", "yugioh", "lorcana", "flesh-and-blood", "fab", "riftbound", "digimon", "gundam", "star-wars-unlimited", "dragon-ball-fusion-world"].includes(tcgGame.toLowerCase()))) && !batchId && (
           <div className="rounded-lg border border-accent-gold/25 bg-background/30 p-3 space-y-2">
             <div className="text-sm font-medium">{category === "rpg" ? t("collectionImport.image.titleRpg") : category === "board_game" ? t("collectionImport.image.titleBoardGame") : category === "miniatures" ? t("collectionImport.image.titleMiniatures") : t("collectionImport.image.titleCards", { game: ({ pokemon: "Pokémon", magic: "Magic: The Gathering", mtg: "Magic: The Gathering", yugioh: "Yu-Gi-Oh!", lorcana: "Disney Lorcana", fab: "Flesh and Blood", "flesh-and-blood": "Flesh and Blood", riftbound: "Riftbound", digimon: "Digimon Card Game", gundam: "Gundam Card Game", "star-wars-unlimited": "Star Wars: Unlimited", "dragon-ball-fusion-world": "Dragon Ball Super: Fusion World" } as Record<string, string>)[tcgGame.toLowerCase()] ?? tcgGame })}</div>
             <p className="text-xs text-muted-foreground">{category === "rpg" ? t("collectionImport.image.descriptionRpg") : category === "board_game" ? t("collectionImport.image.descriptionBoardGame") : category === "miniatures" ? t("collectionImport.image.descriptionMiniatures") : t("collectionImport.image.descriptionCards")}</p>
 
-            {imagePreviews.length > 0 && <div className="space-y-2"><div className="grid grid-cols-3 sm:grid-cols-5 gap-2">{imagePreviews.map((preview, index) => <div key={preview} className="relative"><img src={preview} alt={`Kansiosivu ${index + 1}`} className="h-28 w-full rounded-md object-contain bg-black/10" /><span className="text-[10px] text-muted-foreground">{index + 1}. kuva</span></div>)}</div><p className="text-xs text-muted-foreground">{t("collectionImport.image.selectedCount", { count: imageFiles.length })}</p></div>}
+            {imagePreviews.length > 0 && <div className="space-y-2"><div className="grid grid-cols-3 sm:grid-cols-5 gap-2">{imagePreviews.map((preview, index) => <div key={preview} className="relative"><img src={preview} alt={t("collectionImport.ui.imagePageAlt", { index: index + 1 })} className="h-28 w-full rounded-md object-contain bg-black/10" /><span className="text-[10px] text-muted-foreground">{t("collectionImport.ui.imageNumber", { index: index + 1 })}</span></div>)}</div><p className="text-xs text-muted-foreground">{t("collectionImport.image.selectedCount", { count: imageFiles.length })}</p></div>}
             <ArchiveCardButton onClick={handleImageAnalyze} active fullWidth disabled={!imageFiles.length || busy} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}>
               {busy ? t("collectionImport.image.analyzing") : category === "rpg" ? t("collectionImport.image.actionRpg") : category === "board_game" ? t("collectionImport.image.actionBoardGame") : category === "miniatures" ? t("collectionImport.image.actionMiniatures") : t("collectionImport.image.actionCards")}
             </ArchiveCardButton>
@@ -496,33 +490,33 @@ export function CollectionImportReview({
         )}
         {!batchId && (
           <ArchiveCardButton onClick={handleAnalyze} active fullWidth disabled={!sourceText.trim() || busy} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}>
-            {busy ? "Analysoidaan…" : "Analysoi lista ja tarkista osumat"}
+            {busy ? t("collectionImport.ui.analyzing") : t("collectionImport.ui.analyzeList")}
           </ArchiveCardButton>
         )}
       </div>
 
       {batchId && (
         <div className="space-y-3">
-          {imagePreviews.length > 0 && <div className="rounded-md border border-accent-gold/20 p-2 space-y-2"><div className="text-xs text-muted-foreground">Tuodut kansiosivut ({imagePreviews.length})</div><div className="flex gap-2 overflow-x-auto">{imagePreviews.map((preview, index) => <img key={preview} src={preview} alt={`Alkuperäinen kansiosivu ${index + 1}`} className="h-28 w-20 shrink-0 rounded object-contain" />)}</div></div>}
+          {imagePreviews.length > 0 && <div className="rounded-md border border-accent-gold/20 p-2 space-y-2"><div className="text-xs text-muted-foreground">{t("collectionImport.ui.importedImagePages", { count: imagePreviews.length })}</div><div className="flex gap-2 overflow-x-auto">{imagePreviews.map((preview, index) => <img key={preview} src={preview} alt={`Alkuperäinen kansiosivu ${index + 1}`} className="h-28 w-20 shrink-0 rounded object-contain" />)}</div></div>}
           <div className="flex flex-wrap items-center justify-between gap-2 border-y border-accent-gold/20 py-3">
             <div className="flex flex-wrap gap-2 text-sm">
-              <Badge variant="outline">{items.length} riviä</Badge>
-              <Badge variant="outline" className="border-green-600/40">{acceptedCount} hyväksytty</Badge>
-              <Badge variant="outline">{pendingCount} tarkistettava</Badge>
+              <Badge variant="outline">{t("collectionImport.ui.rowCount", { count: items.length })}</Badge>
+              <Badge variant="outline" className="border-green-600/40">{t("collectionImport.ui.acceptedCount", { count: acceptedCount })}</Badge>
+              <Badge variant="outline">{t("collectionImport.ui.pendingCount", { count: pendingCount })}</Badge>
             </div>
-            <button type="button" onClick={() => refreshBatch(batchId).catch((e) => toast({ title: "Päivitys epäonnistui", description: e.message, variant: "destructive" }))} className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-              <RefreshCw className="h-3 w-3" /> Päivitä
+            <button type="button" onClick={() => refreshBatch(batchId).catch((e) => toast({ title: t("collectionImport.ui.refreshFailed"), description: e.message, variant: "destructive" }))} className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+              <RefreshCw className="h-3 w-3" /> {t("collectionImport.ui.refresh")}
             </button>
           </div>
 
           {items.some((item) => !["accepted", "imported", "rejected", "failed"].includes(item.status) && (candidatesByItem.get(item.id)?.length ?? 0) > 0) && (
             <ArchiveCardButton onClick={handleAcceptAll} active fullWidth disabled={busy}>
-              {busy ? "Hyväksytään…" : `Hyväksy kaikki ehdotukset (${items.filter((item) => !["accepted", "imported", "rejected", "failed"].includes(item.status) && (candidatesByItem.get(item.id)?.length ?? 0) > 0).length})`}
+              {busy ? t("collectionImport.ui.accepting") : t("collectionImport.ui.acceptAll", { count: items.filter((item) => !["accepted", "imported", "rejected", "failed"].includes(item.status) && (candidatesByItem.get(item.id)?.length ?? 0) > 0).length })}
             </ArchiveCardButton>
           )}
           {(category === "board_game" || category === "rpg") && items.some((item) => !["accepted", "imported", "rejected", "failed"].includes(item.status)) && (
             <ArchiveCardButton onClick={handleSearchAllRecognized} active fullWidth disabled={busy}>
-              {busy ? "Haetaan tuoterekisteristä…" : "Hae tunnistetut tuotteet tuoterekisteristä"}
+              {busy ? t("collectionImport.ui.searchingCatalog") : t("collectionImport.ui.searchRecognizedItems")}
             </ArchiveCardButton>
           )}
           <div className="max-h-[65vh] overflow-y-auto overscroll-contain pr-1 space-y-3">
@@ -542,23 +536,23 @@ export function CollectionImportReview({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-medium text-sm">{item.parsed_data.name ?? item.raw_text}</div>
-                      <div className="text-xs text-muted-foreground mt-1">Alkuperäinen rivi: {item.raw_text}</div>
+                      <div className="text-xs text-muted-foreground mt-1">{t("collectionImport.ui.originalRow")}: {item.raw_text}</div>
                     </div>
                     <Badge variant="outline" className={item.status === "accepted" || item.status === "imported" ? "border-green-600/40" : item.status === "unmatched" ? "border-destructive/40" : ""}>
-                      {item.status === "matched" ? "Ehdotus löytyi" : item.status === "needs_review" ? "Tarkista" : item.status === "unmatched" ? "Ei osumaa" : item.status === "accepted" ? "Hyväksytty" : item.status === "imported" ? "Lisätty" : item.status === "rejected" ? "Hylätty" : item.status}
+                      {t(`collectionImport.ui.status.${item.status}`, { status: item.status })}
                     </Badge>
                   </div>
 
                   {!locked && item.status !== "failed" && (
                     <div className="space-y-2">
                       <label className="block text-xs text-muted-foreground">
-                        Tunnistettu nimi – voit korjata ennen uutta hakua
+                        {t("collectionImport.ui.recognizedNameLabel")}
                         <input
                           value={searchTerms[item.id] ?? item.parsed_data.name ?? ""}
                           onChange={(event) => setSearchTerms((current) => ({ ...current, [item.id]: event.target.value }))}
                           disabled={busy}
                           className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
-                          placeholder="Muokkaa tuotteen nimeä"
+                          placeholder={t("collectionImport.ui.editProductName")}
                         />
                       </label>
                       <ArchiveCardButton onClick={() => handleSearchAgain(item)} active disabled={busy || !(searchTerms[item.id] ?? item.parsed_data.name ?? "").trim()} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}>
@@ -571,12 +565,12 @@ export function CollectionImportReview({
                       {item.status === "accepted" && (
                         <div className="flex items-center gap-2 rounded-md border border-green-600/40 bg-green-600/10 px-3 py-2 text-sm text-green-700 dark:text-green-300">
                           <Check className="h-4 w-4 shrink-0" />
-                          <span>Valittu osuma on hyväksytty</span>
+                          <span>{t("collectionImport.ui.selectedMatchAccepted")}</span>
                         </div>
                       )}
                       {itemCandidates.length > 1 ? (
                         <label className="block text-xs text-muted-foreground">
-                          {item.status === "accepted" ? "Hyväksytty osuma (voit vaihtaa valintaa)" : "Valitse oikea tietokantaosuma"}
+                          {item.status === "accepted" ? t("collectionImport.ui.acceptedMatchCanChange") : t("collectionImport.ui.chooseCatalogMatch")}
                           <select
                             value={chosen?.id ?? ""}
                             disabled={locked || busy}
@@ -595,13 +589,13 @@ export function CollectionImportReview({
                           <div className="font-medium">{chosen?.candidate_data.name}</div>
                           <div className="text-xs text-muted-foreground">
                             {chosen?.candidate_data.set}{chosen?.candidate_data.factionName ? ` · ${chosen.candidate_data.factionName}` : ""}{chosen?.candidate_data.systemName ? ` · ${chosen.candidate_data.systemName}` : ""}
-                            {typeof chosen?.candidate_data.modelCountMin === "number" && typeof chosen?.candidate_data.modelCountMax === "number" ? ` · ${chosen.candidate_data.modelCountMin}–${chosen.candidate_data.modelCountMax} models` : typeof chosen?.candidate_data.modelCountMin === "number" ? ` · ${chosen.candidate_data.modelCountMin}+ models` : ""}{typeof chosen?.candidate_data.basePoints === "number" && chosen.candidate_data.basePoints > 0 ? ` · ${chosen.candidate_data.basePoints} pts` : ""}
+                            {typeof chosen?.candidate_data.modelCountMin === "number" && typeof chosen?.candidate_data.modelCountMax === "number" ? ` · ${t("collectionImport.ui.modelCountRange", { min: chosen.candidate_data.modelCountMin, max: chosen.candidate_data.modelCountMax })}` : typeof chosen?.candidate_data.modelCountMin === "number" ? ` · ${t("collectionImport.ui.modelCountAtLeast", { count: chosen.candidate_data.modelCountMin })}` : ""}{typeof chosen?.candidate_data.basePoints === "number" && chosen.candidate_data.basePoints > 0 ? ` · ${t("collectionImport.ui.points", { count: chosen.candidate_data.basePoints })}` : ""}
                           </div>
                         </div>
                       )}
                       {category === "miniatures" && !locked && item.status !== "failed" && (
                         <label className="block text-xs text-muted-foreground">
-                          Kappalemäärä tähän yksikköön
+                          {t("collectionImport.ui.quantityForUnit")}
                           <input
                             type="number"
                             min={1}
@@ -614,7 +608,7 @@ export function CollectionImportReview({
                             aria-invalid={quantityInvalid}
                             className={cn("mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground", quantityInvalid ? "border-destructive" : "border-input")}
                           />
-                          <span className="mt-1 block">Tunnistettu määrä säilyy oletuksena. Voit muuttaa sitä ennen hyväksyntää.</span>
+                          <span className="mt-1 block">{t("collectionImport.ui.quantityHelp")}</span>
                         </label>
                       )}
                       {category === "board_game" && Array.isArray(chosen?.candidate_data.versions) && chosen.candidate_data.versions.length > 0 && (
@@ -626,7 +620,7 @@ export function CollectionImportReview({
                             onChange={(event) => setSelectedVersionIds((current) => ({ ...current, [item.id]: event.target.value }))}
                             className="mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"
                           >
-                            <option value="">En valitse painosta / peruspeli</option>
+                            <option value="">{t("collectionImport.ui.noEditionSelected")}</option>
                             {chosen.candidate_data.versions.map((version: any) => (
                               <option key={version.id} value={version.id}>
                                 {[version.name, version.year, version.publisher, version.language].filter(Boolean).join(" · ")}
@@ -640,7 +634,7 @@ export function CollectionImportReview({
                           <div className="relative h-28 w-20 shrink-0 overflow-hidden rounded bg-black/20">
                             <Image
                               src={chosen.candidate_data.imageUrl}
-                              alt={chosen.candidate_data.name ?? "Ehdotettu kortti"}
+                              alt={chosen.candidate_data.name ?? t("collectionImport.ui.suggestedItem")}
                               fill
                               sizes="80px"
                               unoptimized
@@ -650,7 +644,7 @@ export function CollectionImportReview({
                           <div className="min-w-0 text-xs text-muted-foreground">
                             <div className="font-medium text-foreground">{chosen.candidate_data.name}</div>
                             {chosen.candidate_data.set && <div className="mt-1">{chosen.candidate_data.set}</div>}
-                            {chosen.candidate_data.collectorNumber && <div>Numero: {chosen.candidate_data.collectorNumber}</div>}
+                            {chosen.candidate_data.collectorNumber && <div>{t("collectionImport.ui.number")}: {chosen.candidate_data.collectorNumber}</div>}
                             {chosen.candidate_data.rarity && <div>{chosen.candidate_data.rarity}</div>}
                           </div>
                         </div>
@@ -658,20 +652,20 @@ export function CollectionImportReview({
                       {item.review_reason && item.status !== "accepted" && <p className="text-xs text-muted-foreground">{item.review_reason}</p>}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground">Tarkkaa tietokantaosumaa ei löytynyt. Korjaa tunnistettua nimeä yllä ja hae ehdotuksia uudelleen.</p>
+                    <p className="text-sm text-muted-foreground">{t("collectionImport.ui.noExactMatch")}</p>
                   )}
 
                   {item.error_message && <p className="text-xs text-destructive">{item.error_message}</p>}
                   {!locked && item.status !== "failed" && itemCandidates.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {item.status !== "accepted" || hasUnconfirmedSelection ? (
-                        <ArchiveCardButton onClick={() => handleDecision(item.id, "accept", selectedCandidateIds[item.id] ?? chosen?.id)} active disabled={busy} icon={<Check className="h-4 w-4" />}>{item.status === "accepted" ? (quantityChanged || quantityInvalid ? "Vahvista määrä" : "Vahvista uusi osuma") : "Hyväksy osuma"}</ArchiveCardButton>
+                        <ArchiveCardButton onClick={() => handleDecision(item.id, "accept", selectedCandidateIds[item.id] ?? chosen?.id)} active disabled={busy} icon={<Check className="h-4 w-4" />}>{item.status === "accepted" ? (quantityChanged || quantityInvalid ? t("collectionImport.ui.confirmQuantity") : t("collectionImport.ui.confirmNewMatch")) : t("collectionImport.ui.acceptMatch")}</ArchiveCardButton>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 rounded-md border border-green-600/40 px-3 py-2 text-xs font-medium text-green-700 dark:text-green-300">
-                          <Check className="h-4 w-4" /> Hyväksytty – valmis lisättäväksi
+                          <Check className="h-4 w-4" /> {t("collectionImport.ui.acceptedReady")}
                         </span>
                       )}
-                      <ArchiveCardButton onClick={() => handleDecision(item.id, "reject")} disabled={busy} icon={<X className="h-4 w-4" />}>Hylkää rivi</ArchiveCardButton>
+                      <ArchiveCardButton onClick={() => handleDecision(item.id, "reject")} disabled={busy} icon={<X className="h-4 w-4" />}>{t("collectionImport.ui.rejectRow")}</ArchiveCardButton>
                     </div>
                   )}
                   {!locked && itemCandidates.length === 0 && item.status !== "failed" && (
@@ -684,13 +678,13 @@ export function CollectionImportReview({
 
           <div className="flex flex-col sm:flex-row gap-2 pt-2">
             <ArchiveCardButton onClick={handleCommit} active fullWidth disabled={busy || acceptedCount === 0 || committed} icon={busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}>
-              {busy ? "Lisätään…" : `Lisää hyväksytyt kokoelmaan (${acceptedCount})`}
+              {busy ? t("collectionImport.ui.adding") : t("collectionImport.ui.addAccepted", { count: acceptedCount })}
             </ArchiveCardButton>
             <ArchiveCardButton onClick={() => { setBatchId(null); setItems([]); setCandidates([]); setSourceText(""); setImageFiles([]); setImagePreviews([]); setCommitted(false) }} fullWidth disabled={busy}>
               Uusi tuonti
             </ArchiveCardButton>
           </div>
-          {pendingCount > 0 && <p className="text-xs text-muted-foreground">Vain hyväksytyt rivit lisätään. Tarkistamattomat ja hylätyt rivit ohitetaan.</p>}
+          {pendingCount > 0 && <p className="text-xs text-muted-foreground">{t("collectionImport.ui.acceptedOnlyNote")}</p>}
         </div>
       )}
     </div>
