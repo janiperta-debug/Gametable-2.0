@@ -65,6 +65,7 @@ export interface MiniatureCollectionCardData {
   armyName: string | null
   isWarlord: boolean
   isCustom: boolean
+  notes: string | null
 }
 
 export interface BoardRPGCollectionCardItem {
