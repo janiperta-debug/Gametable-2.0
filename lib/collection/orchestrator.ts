@@ -2,6 +2,7 @@ import type { CollectionEntry, CollectionMetadata } from '@/lib/types/collection
 
 import {
   mapMiniatureCollectionToCollectionEntry,
+  mapUserMiniatureToCollectionEntry,
   mapMiniatureWishlistToCollectionEntry,
   mapTCGCollectionToCollectionEntry,
   mapUserGameExpansionToCollectionEntry,
@@ -91,6 +92,18 @@ export interface CollectionQueryInputs {
         } | null
       } | null
     } | null
+  }>
+  userMiniatures?: Array<{
+    id: string
+    name: string
+    system_name?: string | null
+    faction_name?: string | null
+    unit_type?: string | null
+    model_count?: number | null
+    points_total?: number | null
+    paint_status?: string | null
+    image_url?: string | null
+    notes?: string | null
   }>
   miniatureWishlist?: Array<{
     id: string
@@ -215,6 +228,7 @@ export function getCollectionEntries({
   userGames = [],
   tcgCollection = [],
   miniatureCollection = [],
+  userMiniatures = [],
   miniatureWishlist = [],
   expansions = [],
   rpgCatalogItems = [],
@@ -302,6 +316,11 @@ export function getCollectionEntries({
       ownership_ids: rows.map((row) => row.id),
     }
     pushIfUnique(mapped)
+  }
+
+  // User-created miniatures are private collection entries and never enter the shared catalogue.
+  for (const row of userMiniatures) {
+    pushIfUnique(mapUserMiniatureToCollectionEntry(row))
   }
 
   for (const row of miniatureWishlist) {
