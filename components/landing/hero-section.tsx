@@ -1,6 +1,8 @@
 import Link from "next/link"
+import { useTranslations } from "@/lib/i18n"
 
 export function HeroSection() {
+  const t = useTranslations()
   return (
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
       {/* Background Image with Overlay */}
@@ -92,7 +94,7 @@ export function HeroSection() {
             }}
             className="font-cinzel text-sm md:text-base uppercase tracking-wider px-8 py-4 border border-[hsl(45,80%,60%)]/50 text-[hsl(45,80%,60%)] hover:border-[hsl(45,80%,60%)] hover:bg-[hsl(45,80%,60%)]/10 transition-all duration-300"
           >
-            Tutustu Ominaisuuksiin
+            {t("landing.hero.featuresCta")}
           </button>
         </div>
 
