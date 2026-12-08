@@ -100,6 +100,41 @@ interface MiniatureCollectionRowLike {
   unit?: MiniatureUnitRowLike | null
 }
 
+interface UserMiniatureRowLike {
+  id: string
+  name: string
+  system_name?: string | null
+  faction_name?: string | null
+  unit_type?: string | null
+  model_count?: number | null
+  points_total?: number | null
+  paint_status?: string | null
+  image_url?: string | null
+  notes?: string | null
+}
+
+export function mapUserMiniatureToCollectionEntry(row: UserMiniatureRowLike): CollectionEntry {
+  return {
+    domain: 'miniature',
+    catalogId: `user-miniature-${row.id}`,
+    ownershipId: row.id,
+    displayName: row.name,
+    image: row.image_url ?? null,
+    status: 'owned',
+    detailTarget: null,
+    metadata: {
+      is_custom: true,
+      model_count: row.model_count ?? 1,
+      points_total: row.points_total ?? null,
+      paint_status: row.paint_status ?? null,
+      unit_type: row.unit_type ?? null,
+      faction: row.faction_name ?? null,
+      system_name: row.system_name ?? null,
+      notes: row.notes ?? null,
+    },
+  }
+}
+
 interface MiniatureWishlistRowLike {
   id: string
   unit_id?: string | null
