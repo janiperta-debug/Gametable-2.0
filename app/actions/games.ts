@@ -210,6 +210,7 @@ export async function addGameToCollection(
           min_playtime: bggDetails.minPlaytime,
           max_playtime: bggDetails.maxPlaytime,
           description: bggDetails.description,
+          game_system: bggDetails.gameSystem ?? null,
           image_url: bggDetails.image,
           thumbnail_url: bggDetails.thumbnail,
           category,
