@@ -1880,5 +1880,28 @@
     "miniatures": "Miniatyyrit – kolme parasta",
     "tradingCardGames": "Keräilykorttipelit – kolme parasta",
     "confirmLater": "Palkinnonsaajat vahvistetaan vasta lopullisten tulosten perusteella."
+  },
+  "collectionImport": {
+    "image": {
+      "titleRpg": "Tunnista roolipelikirjoja kuvista",
+      "titleBoardGame": "Tunnista lautapelejä kuvista",
+      "titleMiniatures": "Tunnista miniatyyrejä kuvista",
+      "titleCards": "Tunnista {{game}}-kortteja kuvista",
+      "descriptionRpg": "Valitse enintään 10 kuvaa omistamiesi roolipelikirjojen kansista. Tekoäly tunnistaa kirjojen nimet, minkä jälkeen voit tarkistaa ja muokata nimilistaa ennen RPGGeek-hakua.",
+      "descriptionBoardGame": "Valitse enintään 10 kuvaa pelien kansista, laatikoista tai tuotelistoista. Tekoäly tunnistaa näkyvät pelit, minkä jälkeen voit tarkistaa ja muokata nimilistaa ennen BGG-hakua.",
+      "descriptionMiniatures": "Valitse enintään 10 kuvaa yksittäisistä miniatyyreistä, tuotepakkauksista tai armeijalistoista. Tekoäly tunnistaa yksikköehdotukset ja hakee ne valitun pelijärjestelmän katalogista. Tarkista ehdotukset ennen kokoelmaan lisäämistä.",
+      "descriptionCards": "Valitse enintään 10 kuvaa korttikansioiden sivuista. Tekoäly tunnistaa kuvista kortit ja hakee ne valitun pelin korttilähteestä tarkistettavaksi.",
+      "selectedCount": "{{count}} kuvaa valittuna. Varmista, että koko kohde näkyy kuvassa selkeästi.",
+      "analyzing": "Tunnistetaan…",
+      "actionRpg": "Tunnista kirjat kuvista",
+      "actionBoardGame": "Tunnista pelit kuvista",
+      "actionMiniatures": "Tunnista miniatyyrit kuvista",
+      "actionCards": "Tunnista kortit kuvista",
+      "fileLabelRpg": "Lisää kirjojen kansikuvia tai nimikelista (kuvat enintään 10 kpl, TXT/CSV enintään 1 Mt)",
+      "fileLabelBoardGame": "Lisää pelien kansikuvia, laatikkokuvia tai nimilista (kuvat enintään 10 kpl, PDF enintään 20 Mt, TXT/CSV enintään 1 Mt)",
+      "fileLabelMiniatures": "Lisää miniatyyrikuvia tai yksikkölista (kuvat enintään 10 kpl, TXT/CSV enintään 1 Mt)",
+      "fileLabelCards": "Lisää korttikuvia tai korttilista (kuvat enintään 10 kpl, PDF enintään 20 Mt, TXT/CSV enintään 1 Mt)",
+      "analysisFailed": "Analysointi epäonnistui"
+    }
   }
 }
