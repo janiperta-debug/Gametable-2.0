@@ -418,7 +418,7 @@ export function ImportSection({ selectedCategory, onImportComplete, tcgGame = "m
           {selectedCategory === "miniatures" && (
             <div className="space-y-1.5">
               <label htmlFor="mass-import-miniature-system" className="text-sm font-medium text-foreground">
-                Pelijärjestelmä
+                {t("collection.gameSystem")}
               </label>
               <select
                 id="mass-import-miniature-system"
@@ -445,14 +445,14 @@ export function ImportSection({ selectedCategory, onImportComplete, tcgGame = "m
                 <option value="warhammer_underworlds">Warhammer Underworlds</option>
               </select>
               <p className="text-xs text-muted-foreground">
-                Valitse pelijärjestelmä ennen listan liittämistä ja analysointia.
+                {t("collection.chooseGameSystem")}
               </p>
             </div>
           )}
           {selectedCategory === "trading-cards" && (
             <div className="space-y-1.5">
               <label htmlFor="mass-import-tcg-game" className="text-sm font-medium text-foreground">
-                Korttipeli
+                {t("collection.cardGame")}
               </label>
               <select
                 id="mass-import-tcg-game"
@@ -473,7 +473,7 @@ export function ImportSection({ selectedCategory, onImportComplete, tcgGame = "m
                 <option value="dragon-ball-fusion-world">Dragon Ball Super: Fusion World</option>
               </select>
               <p className="text-xs text-muted-foreground">
-                Valitse korttipeli ennen listan liittämistä ja analysointia.
+                {t("collection.chooseCardGame")}
               </p>
             </div>
           )}
