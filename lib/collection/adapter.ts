@@ -52,6 +52,7 @@ interface TCGCollectionRowLike {
   quantity?: number | null
   condition?: string | null
   foil?: boolean | null
+  custom_image_url?: string | null
   card?: TCGCardRowLike | null
 }
 
@@ -97,6 +98,7 @@ interface MiniatureCollectionRowLike {
   custom_name?: string | null
   upgrades?: unknown
   is_warlord?: boolean | null
+  custom_image_url?: string | null
   unit?: MiniatureUnitRowLike | null
 }
 
@@ -235,7 +237,7 @@ export function mapTCGCollectionToCollectionEntry(row: TCGCollectionRowLike): Co
     catalogId,
     ownershipId: row.id,
     displayName: card?.name ?? 'Unknown card',
-    image: card?.image_url ?? null,
+    image: row.custom_image_url ?? card?.image_url ?? null,
     status: 'owned',
     detailTarget: null,
     metadata,

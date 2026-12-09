@@ -482,7 +482,7 @@ export async function getUserMiniatureDetails(id: string): Promise<{ success: bo
   const { data: catalogRow, error: catalogError } = await supabase
     .from("mini_army_units")
     .select(`
-      id, model_count, points_total, paint_status, custom_name, is_warlord,
+      id, model_count, points_total, paint_status, custom_name, is_warlord, custom_image_url, notes,
       unit:mini_units (
         id, name, unit_type, base_points, image_url, image_source_url,
         faction:mini_factions ( name, system:mini_systems ( code, name ) )
@@ -512,8 +512,8 @@ export async function getUserMiniatureDetails(id: string): Promise<{ success: bo
         pointsTotal: catalogRow.points_total ?? null,
         basePoints: unit?.base_points ?? null,
         paintStatus: fromStoredMiniaturePaintStatus(catalogRow.paint_status),
-        imageUrl: unit?.image_url ?? unit?.image_source_url ?? null,
-        notes: null,
+        imageUrl: catalogRow.custom_image_url ?? unit?.image_url ?? unit?.image_source_url ?? null,
+        notes: catalogRow.notes ?? null,
         isWarlord: catalogRow.is_warlord === true,
       },
     }
@@ -576,7 +576,7 @@ export async function updateUserMiniatureDetails(
   if (!paintStatus) return { success: false, error: "Invalid miniature paint status" }
 
   const imageUrl = input.imageUrl?.trim() || null
-  if (kind === "custom" && imageUrl) {
+  if (imageUrl) {
     try {
       const parsed = new URL(imageUrl)
       if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("Invalid protocol")
@@ -611,6 +611,8 @@ export async function updateUserMiniatureDetails(
     paint_status: paintStatus,
     custom_name: name,
     is_warlord: input.isWarlord === true,
+    custom_image_url: imageUrl,
+    notes: input.notes?.trim() || null,
   }).eq("id", id).eq("user_id", user.id).eq("owned", true)
   if (error) return { success: false, error: error.message }
   return { success: true }

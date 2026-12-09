@@ -256,7 +256,7 @@ export async function updateTCGCollectionQuantity(
 export async function updateTCGCollectionDetails(
   collectionEntryId: string,
   alternateEntryIds: string[],
-  details: { condition: string; foil: boolean },
+  details: { condition: string; foil: boolean; custom_image_url?: string | null },
 ): Promise<{ success: boolean; error?: string }> {
   const allowedConditions = ["near_mint", "lightly_played", "moderately_played", "heavily_played", "damaged"]
   if (!allowedConditions.includes(details.condition) || typeof details.foil !== "boolean") {
@@ -270,7 +270,7 @@ export async function updateTCGCollectionDetails(
   const ids = [...new Set([collectionEntryId, ...alternateEntryIds])].filter(Boolean)
   const { error } = await supabase
     .from("tcg_collection")
-    .update({ condition: details.condition, foil: details.foil })
+    .update({ condition: details.condition, foil: details.foil, ...(details.custom_image_url !== undefined ? { custom_image_url: details.custom_image_url } : {}) })
     .in("id", ids)
     .eq("user_id", user.id)
 
@@ -344,6 +344,7 @@ export async function getUserTCGCollection(game?: TCGGame) {
       quantity,
       condition,
       foil,
+      custom_image_url,
       added_at,
       card:tcg_cards (
         id,
