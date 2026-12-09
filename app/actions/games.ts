@@ -478,8 +478,10 @@ export async function updateGame(
   return { success: true }
 }
 
-// Correct a legacy games-catalog category. This deliberately supports only
-// board games and RPGs; TCG and miniatures use separate catalog/ownership models.
+// Correct a shared games-catalog category. Board games and RPGs can be
+// reclassified between each other. Legacy BGG-backed rows accidentally stored
+// as TCG/miniature may only be corrected back to board_game; real TCG and
+// miniature collections use separate catalog/ownership models.
 export async function reclassifyGameCategory(
   gameId: string,
   category: 'board_game' | 'rpg'
@@ -502,13 +504,26 @@ export async function reclassifyGameCategory(
 
   const { data: current, error: readError } = await supabase
     .from('games')
-    .select('id, category')
+    .select('id, category, bgg_id')
     .eq('id', gameId)
     .maybeSingle()
   if (readError || !current) return { error: readError?.message || 'Peliä ei löytynyt.' }
-  if (!['board_game', 'rpg'].includes(current.category)) {
+
+  const isLegacyBggMisclassification =
+    (current.category === 'trading_card' || current.category === 'miniature') &&
+    !!current.bgg_id
+
+  if (isLegacyBggMisclassification) {
+    // These are legacy rows in the shared BGG games catalog, not entries in
+    // the dedicated TCG/miniature collection tables. Only restore them to
+    // their correct board-game category.
+    if (category !== 'board_game') {
+      return { error: 'BGG-tuodun kortti- tai miniatyyrikategoriaan luokitellun pelin voi korjata vain lautapeliksi.' }
+    }
+  } else if (!['board_game', 'rpg'].includes(current.category)) {
     return { error: 'Tämän tietuetyypin kategoriaa ei voi korjata tässä näkymässä.' }
   }
+
   if (current.category === category) return { success: true, unchanged: true }
 
   if (category === 'rpg') {
