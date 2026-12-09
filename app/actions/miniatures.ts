@@ -628,6 +628,9 @@ export async function updateUserMiniatureDetails(
     is_warlord: input.isWarlord === true,
     custom_image_url: imageUrl,
     notes: input.notes?.trim() || null,
+    paint_status_public: input.paintStatusPublic === true,
+    notes_public: input.notesPublic === true,
+    model_count_public: input.modelCountPublic === true,
   }).eq("id", id).eq("user_id", user.id).eq("owned", true)
   if (error) return { success: false, error: error.message }
   return { success: true }
