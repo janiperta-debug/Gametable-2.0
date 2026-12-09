@@ -508,7 +508,17 @@
     "rpgInvalidNumbers": "Check the publication year and page count.",
     "addingRpg": "Adding…",
     "addRpg": "Add RPG product",
-    "rpgAddedDetailsWarning": "The product was added to your collection, but some product details could not be saved."
+    "rpgAddedDetailsWarning": "The product was added to your collection, but some product details could not be saved.",
+    "miniatureView": {
+      "title": "Miniature games",
+      "chooseSystem": "Choose a game to open its miniature collection.",
+      "empty": "You don't have any miniatures in your collection yet.",
+      "allSystems": "All miniature games",
+      "unitCount": "{count} units",
+      "collectionSummary": "{units} units · {models} models",
+      "search": "Search miniatures...",
+      "noResults": "No miniatures match your search."
+    }
   },
   "events": {
     "title": "Events",
