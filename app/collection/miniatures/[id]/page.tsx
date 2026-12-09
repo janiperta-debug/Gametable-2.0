@@ -6,7 +6,6 @@ import Image from "next/image"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import { getUserMiniatureDetails, updateUserMiniatureDetails, type MiniatureDetailData, type PaintStatus } from "@/app/actions/miniatures"
 import { ArchiveButton, ArchiveCard, ArchiveFrame, archiveField } from "@/components/archive-frame"
-import { CollectionEditToolbar } from "@/components/collection-edit-toolbar"
 import { useTranslations } from "@/lib/i18n"
 
 const PAINT_STATUSES: PaintStatus[] = ["unpainted", "primed", "in_progress", "painted", "based"]
@@ -19,7 +18,7 @@ export default function MiniatureDetailPage() {
   const [detail, setDetail] = useState<MiniatureDetailData | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [isEditing, setIsEditing] = useState(false)
+  const isEditing = true
   const [error, setError] = useState("")
   const [name, setName] = useState("")
   const [systemName, setSystemName] = useState("")
@@ -82,7 +81,6 @@ export default function MiniatureDetailPage() {
       return
     }
     await loadDetail()
-    setIsEditing(false)
   }
 
   function cancelEdit() {
@@ -98,7 +96,6 @@ export default function MiniatureDetailPage() {
     setNotes(detail.notes ?? "")
     setIsWarlord(detail.isWarlord)
     setError("")
-    setIsEditing(false)
   }
 
   if (loading) {
@@ -126,7 +123,7 @@ export default function MiniatureDetailPage() {
         <button type="button" onClick={() => router.push(detail.systemCode || detail.systemName ? `/collection?category=miniatures&miniatureSystem=${encodeURIComponent(detail.systemCode || detail.systemName || "")}` : "/collection?category=miniatures")} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> {t("collection.miniatureDetail.back")}
         </button>
-        <CollectionEditToolbar editing={isEditing} saving={saving} onEdit={() => setIsEditing(true)} onCancel={cancelEdit} onSave={save} saveLabel={t("collection.miniatureDetail.save")} editLabel="Muokkaa" cancelLabel={t("common.cancel")} />
+        <ArchiveButton onClick={save} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna omat tiedot"}</ArchiveButton>
       </div>
       <ArchiveCard>
         <div className="p-4 sm:p-6">
@@ -176,10 +173,8 @@ export default function MiniatureDetailPage() {
                     {PAINT_STATUSES.map((status) => <option key={status} value={status}>{t(`collection.miniatureView.paintStatuses.${status}`)}</option>)}
                   </select>
                 </div>
-                {detail.kind === "custom" && <>
-                  <div><label className={labelClass}>{t("collection.miniatureDetail.imageUrl")}</label><input type="url" value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} className={fieldClass} placeholder="https://..." /></div>
-                  <div><label className={labelClass}>{t("collection.miniatureDetail.notes")}</label><textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} className={`w-full rounded-md px-3 py-2 text-sm text-foreground ${archiveField}`} /></div>
-                </>}
+                <div><label className={labelClass}>{t("collection.miniatureDetail.imageUrl")}</label><input type="url" value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} className={fieldClass} placeholder="https://..." /></div>
+                <div><label className={labelClass}>{t("collection.miniatureDetail.notes")}</label><textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} className={`w-full rounded-md px-3 py-2 text-sm text-foreground ${archiveField}`} /></div>
                 {detail.kind === "catalog" && (
                   <label className="flex items-center gap-3 rounded-lg border border-border/60 bg-background/40 p-3 text-sm text-foreground">
                     <input type="checkbox" checked={isWarlord} onChange={(event) => setIsWarlord(event.target.checked)} className="h-4 w-4 accent-[var(--archive-gold,#d9b65c)]" />
