@@ -45,6 +45,20 @@ const CATEGORY_FALLBACK_IMAGES: Record<GameCategory, string> = {
   trading_card: "/images/fallbacks/tcg-fallback.png",
 }
 
+const TCG_GAME_LABELS: Record<TCGSearchResult["game"], string> = {
+  magic: "Magic: The Gathering",
+  pokemon: "Pokémon",
+  lorcana: "Disney Lorcana",
+  yugioh: "Yu-Gi-Oh!",
+  "flesh-and-blood": "Flesh and Blood",
+  "one-piece": "One Piece Card Game",
+  riftbound: "Riftbound",
+  digimon: "Digimon Card Game",
+  gundam: "Gundam Card Game",
+  "star-wars-unlimited": "Star Wars: Unlimited",
+  "dragon-ball-fusion-world": "Dragon Ball Fusion World",
+}
+
 function handleFallbackImage(event: SyntheticEvent<HTMLImageElement>, fallback: string) {
   const image = event.currentTarget
   if (image.dataset.fallbackApplied === "true") return
@@ -757,6 +771,9 @@ export function DiscoverGames() {
           <div className="p-2">
             <h4 className="font-body font-medium text-sm truncate">{game.name}</h4>
             <div className="flex flex-wrap gap-1 mt-1">
+              <Badge variant="outline" className="text-[10px] border-accent-gold/50 text-accent-gold px-1 py-0">
+                {TCG_GAME_LABELS[(game as TCGSearchResult).game]}
+              </Badge>
               {(game as TCGSearchResult).set && (
                 <Badge variant="outline" className="text-[10px] border-accent-gold/30 text-accent-gold px-1 py-0">
                   {(game as TCGSearchResult).set}
@@ -810,6 +827,19 @@ export function DiscoverGames() {
                 <div className="flex-1 min-w-0">
                   <h4 className="font-heading font-medium text-lg truncate">{game.name}</h4>
                   <div className="flex flex-wrap gap-1 mt-1">
+                    {selectedCategory === "miniature" && (
+                      <>
+                        <Badge variant="outline" className="text-xs border-accent-gold/60 text-accent-gold">
+                          {(game as MiniatureSearchResult).systemName}
+                          {(game as MiniatureSearchResult).edition ? ` · ${(game as MiniatureSearchResult).edition}` : ""}
+                        </Badge>
+                        {(game as MiniatureSearchResult).unitType && (
+                          <Badge variant="outline" className="text-xs border-accent-gold/30 text-muted-foreground">
+                            {(game as MiniatureSearchResult).unitType}
+                          </Badge>
+                        )}
+                      </>
+                    )}
                     {(game as BGGSearchResult).yearPublished && (
                       <Badge variant="outline" className="text-xs border-accent-gold/30 text-accent-gold">
                         {(game as BGGSearchResult).yearPublished}
