@@ -64,6 +64,10 @@ export default function GameDetailPage() {
   const [personalCondition, setPersonalCondition] = useState('')
   const [personalRating, setPersonalRating] = useState('')
   const [personalNotes, setPersonalNotes] = useState('')
+  const [personalDetailsEditing, setPersonalDetailsEditing] = useState(false)
+  const [conditionPublic, setConditionPublic] = useState(false)
+  const [ratingPublic, setRatingPublic] = useState(false)
+  const [notesPublic, setNotesPublic] = useState(false)
 
   useEffect(() => {
     if (!editImagePreview?.startsWith("blob:")) return
@@ -80,6 +84,9 @@ export default function GameDetailPage() {
         setPersonalCondition((result.userGame?.condition as string) || '')
         setPersonalRating(result.userGame?.personal_rating != null ? String(result.userGame.personal_rating) : '')
         setPersonalNotes((result.userGame?.notes as string) || '')
+        setConditionPublic(result.userGame?.condition_public === true)
+        setRatingPublic(result.userGame?.personal_rating_public === true)
+        setNotesPublic(result.userGame?.notes_public === true)
         // Initialize edit form
         setEditName(result.game.name || "")
         setRpgCatalogs(result.rpgCatalogs ?? [])
@@ -197,10 +204,14 @@ export default function GameDetailPage() {
       condition: personalCondition ? personalCondition as 'mint' | 'like_new' | 'good' | 'fair' | 'poor' : undefined,
       personal_rating: personalRating ? Number(personalRating) : undefined,
       notes: personalNotes,
+      condition_public: conditionPublic,
+      personal_rating_public: ratingPublic,
+      notes_public: notesPublic,
     })
     if (result.success) {
       const refreshed = await getGameById(gameId)
       if (refreshed.userGame) setUserGame(refreshed.userGame)
+      setPersonalDetailsEditing(false)
     } else {
       setEditError(result.error || 'Omien kokoelmatietojen tallentaminen epäonnistui.')
     }
@@ -379,39 +390,39 @@ export default function GameDetailPage() {
         {canEdit && (
           <ArchiveCard>
             <div className="p-6 space-y-4">
-              <div>
-                <h2 className="font-cinzel text-xl font-semibold">Omat kokoelmatiedot</h2>
-                <p className="text-sm text-muted-foreground mt-1">Nämä tiedot näkyvät vain omassa kokoelmassasi.</p>
+              <div className="flex items-center justify-between gap-3">
+                <div><h2 className="font-cinzel text-xl font-semibold">Omat kokoelmatiedot</h2><p className="text-sm text-muted-foreground mt-1">Voit halutessasi jakaa valitsemiasi tietoja pelikavereille.</p></div>
+                {!personalDetailsEditing && <Button variant="outline" size="sm" onClick={() => setPersonalDetailsEditing(true)}>Muokkaa tietoja</Button>}
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="personal-condition">Pelin kunto</Label>
-                  <select id="personal-condition" value={personalCondition} onChange={(e) => setPersonalCondition(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
-                    <option value="">Ei määritelty</option>
-                    <option value="mint">Uudenveroinen</option>
-                    <option value="like_new">Lähes uudenveroinen</option>
-                    <option value="good">Hyvä</option>
-                    <option value="fair">Tyydyttävä</option>
-                    <option value="poor">Heikko</option>
-                  </select>
+              {personalDetailsEditing ? (
+                <>
+                  <div className="space-y-1"><Label htmlFor="personal-condition">Pelin kunto</Label>
+                    <select id="personal-condition" value={personalCondition} onChange={(e) => setPersonalCondition(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+                      <option value="">Ei määritelty</option><option value="mint">Uudenveroinen</option><option value="like_new">Lähes uudenveroinen</option><option value="good">Hyvä</option><option value="fair">Tyydyttävä</option><option value="poor">Heikko</option>
+                    </select>
+                    <label className="flex items-center gap-2 pt-1 text-sm text-muted-foreground"><input type="checkbox" checked={conditionPublic} onChange={(e) => setConditionPublic(e.target.checked)} /> Näytä pelikavereille</label>
+                  </div>
+                  <div className="space-y-1"><Label htmlFor="personal-rating">Oma arvosana (1–10)</Label><Input id="personal-rating" type="number" min="1" max="10" step="1" value={personalRating} onChange={(e) => setPersonalRating(e.target.value)} placeholder="Ei arvioitu" />
+                    <label className="flex items-center gap-2 pt-1 text-sm text-muted-foreground"><input type="checkbox" checked={ratingPublic} onChange={(e) => setRatingPublic(e.target.checked)} /> Näytä pelikavereille</label>
+                  </div>
+                  <div className="space-y-1"><Label htmlFor="personal-notes">Muistiinpanot</Label><Textarea id="personal-notes" value={personalNotes} onChange={(e) => setPersonalNotes(e.target.value)} placeholder="Esimerkiksi puuttuvat osat, säilytys tai omat huomiot…" className="min-h-[100px]" />
+                    <label className="flex items-center gap-2 pt-1 text-sm text-muted-foreground"><input type="checkbox" checked={notesPublic} onChange={(e) => setNotesPublic(e.target.checked)} /> Näytä pelikavereille</label>
+                  </div>
+                  {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
+                  <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => { setPersonalDetailsEditing(false); setEditError(null); }} disabled={saving}>Peruuta</Button><Button onClick={handleSavePersonalDetails} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</Button></div>
+                </>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3"><span className="text-sm text-muted-foreground">Pelin kunto</span><span className="font-medium">{({mint:"Uudenveroinen",like_new:"Lähes uudenveroinen",good:"Hyvä",fair:"Tyydyttävä",poor:"Heikko"} as Record<string,string>)[personalCondition] || "Ei määritelty"}</span></div>
+                  <div className="flex items-center justify-between gap-3"><span className="text-sm text-muted-foreground">Oma arvosana</span><span className="font-medium">{personalRating ? `${personalRating}/10` : "Ei arvioitu"}</span></div>
+                  {personalNotes && <div className="space-y-1"><span className="text-sm text-muted-foreground">Muistiinpanot</span><p className="whitespace-pre-wrap">{personalNotes}</p></div>}
+                  {!personalCondition && !personalRating && !personalNotes && <p className="text-sm text-muted-foreground">Et ole vielä lisännyt omia kokoelmatietoja.</p>}
+                  <p className="text-xs text-muted-foreground">{(conditionPublic || ratingPublic || notesPublic) ? `Jaettuna pelikavereille: ${[conditionPublic && "kunto",ratingPublic && "arvosana",notesPublic && "muistiinpanot"].filter(Boolean).join(", ")}` : "Omat tiedot näkyvät vain sinulle."}</p>
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="personal-rating">Oma arvosana (1–10)</Label>
-                  <Input id="personal-rating" type="number" min="1" max="10" step="1" value={personalRating} onChange={(e) => setPersonalRating(e.target.value)} placeholder="Ei arvioitu" />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="personal-notes">Muistiinpanot</Label>
-                <Textarea id="personal-notes" value={personalNotes} onChange={(e) => setPersonalNotes(e.target.value)} placeholder="Esimerkiksi puuttuvat osat, säilytys tai omat huomiot…" className="min-h-[100px]" />
-              </div>
-              {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
-              <div className="flex justify-end">
-                <Button onClick={handleSavePersonalDetails} disabled={saving}>{saving ? 'Tallennetaan…' : 'Tallenna omat kokoelmatiedot'}</Button>
-              </div>
+              )}
             </div>
           </ArchiveCard>
         )}
-
         {/* Game Content */}
         <ArchiveCard>
           <div className="p-6">

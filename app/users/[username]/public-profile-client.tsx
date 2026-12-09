@@ -33,6 +33,12 @@ interface Game {
   min_players: number | null
   max_players: number | null
   year: number | null
+  condition?: string | null
+  personal_rating?: number | null
+  notes?: string | null
+  condition_public?: boolean
+  personal_rating_public?: boolean
+  notes_public?: boolean
 }
 
 interface CategoryCounts {
@@ -316,6 +322,13 @@ export function PublicProfileClient({
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{game.name}</p>
+                        {(game.condition_public || game.personal_rating_public || game.notes_public) && (
+                          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                            {game.condition_public && game.condition && <span>Kunto: {({mint:"Uudenveroinen",like_new:"Lähes uudenveroinen",good:"Hyvä",fair:"Tyydyttävä",poor:"Heikko"} as Record<string,string>)[game.condition] || game.condition}</span>}
+                            {game.personal_rating_public && game.personal_rating != null && <span>Arvosana: {game.personal_rating}/10</span>}
+                            {game.notes_public && game.notes && <span className="basis-full line-clamp-2">{game.notes}</span>}
+                          </div>
+                        )}
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           {game.min_players && game.max_players && (
                             <span>{game.min_players}-{game.max_players} {t("game.players")}</span>

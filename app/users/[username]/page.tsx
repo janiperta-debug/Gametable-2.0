@@ -53,16 +53,22 @@ export default async function PublicProfilePage({ params }: PageProps) {
     min_players: number | null
     max_players: number | null
     year: number | null
+    condition: string | null
+    personal_rating: number | null
+    notes: string | null
+    condition_public: boolean
+    personal_rating_public: boolean
+    notes_public: boolean
   }> = []
   if (profile.show_collection !== false) {
     const { data: userGames } = await supabase
       .from("user_games")
-      .select("game:games(id, name, thumbnail_url, category, min_players, max_players, year)")
+      .select("condition, personal_rating, notes, condition_public, personal_rating_public, notes_public, game:games(id, name, thumbnail_url, category, min_players, max_players, year)")
       .eq("user_id", profile.id)
       .eq("status", "owned")
     
     games = (userGames || [])
-      .map(ug => ug.game)
+      .map(ug => ({ ...(ug.game as NonNullable<typeof ug.game>), condition: ug.condition, personal_rating: ug.personal_rating, notes: ug.notes, condition_public: ug.condition_public === true, personal_rating_public: ug.personal_rating_public === true, notes_public: ug.notes_public === true }))
       .filter((g): g is { 
         id: string
         name: string

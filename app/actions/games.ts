@@ -391,6 +391,9 @@ export async function updateUserGame(
     personal_rating?: number
     notes?: string
     custom_image_url?: string | null
+    condition_public?: boolean
+    personal_rating_public?: boolean
+    notes_public?: boolean
   }
 ) {
   const supabase = await createClient()
