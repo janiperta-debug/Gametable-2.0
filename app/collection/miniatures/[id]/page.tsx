@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Image from "next/image"
-import { ArrowLeft, Loader2 } from "lucide-react"
-import { getUserMiniatureDetails, updateUserMiniatureDetails, type MiniatureDetailData, type PaintStatus } from "@/app/actions/miniatures"
+import { ArrowLeft, Loader2, Trash2 } from "lucide-react"
+import { getUserMiniatureDetails, updateUserMiniatureDetails, removeUserMiniatureFromCollection, type MiniatureDetailData, type PaintStatus } from "@/app/actions/miniatures"
 import { ArchiveButton, ArchiveCard, ArchiveFrame, archiveField } from "@/components/archive-frame"
 import { useTranslations } from "@/lib/i18n"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 const PAINT_STATUSES: PaintStatus[] = ["unpainted", "primed", "in_progress", "painted", "based"]
 
@@ -31,6 +32,8 @@ export default function MiniatureDetailPage() {
   const [isWarlord, setIsWarlord] = useState(false)
   const [editing, setEditing] = useState(false)
   const [personalDetailsEditing, setPersonalDetailsEditing] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [paintStatusPublic, setPaintStatusPublic] = useState(false)
   const [notesPublic, setNotesPublic] = useState(false)
   const [modelCountPublic, setModelCountPublic] = useState(false)
@@ -94,6 +97,16 @@ export default function MiniatureDetailPage() {
     setPersonalDetailsEditing(false)
   }
 
+  async function deleteMiniature() {
+    if (!detail) return
+    setDeleting(true)
+    setError("")
+    const result = await removeUserMiniatureFromCollection(detail.id, detail.kind)
+    setDeleting(false)
+    if (result.success) router.push("/collection?category=miniatures")
+    else setError(result.error || "Miniatyyrin poistaminen kokoelmasta epäonnistui.")
+  }
+
   function cancelEdit() {
     if (!detail) return
     setName(detail.name)
@@ -137,7 +150,16 @@ export default function MiniatureDetailPage() {
         <button type="button" onClick={() => router.push(detail.systemCode || detail.systemName ? `/collection?category=miniatures&miniatureSystem=${encodeURIComponent(detail.systemCode || detail.systemName || "")}` : "/collection?category=miniatures")} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> {t("collection.miniatureDetail.back")}
         </button>
-        {editing ? <><ArchiveButton onClick={save} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton><ArchiveButton onClick={() => { cancelEdit(); setEditing(false) }} disabled={saving}>Peruuta</ArchiveButton></> : <ArchiveButton onClick={() => setEditing(true)}>Muokkaa perustietoja</ArchiveButton>}
+        <div className="flex items-center gap-2">
+          {editing ? <><ArchiveButton onClick={save} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton><ArchiveButton onClick={() => { cancelEdit(); setEditing(false) }} disabled={saving}>Peruuta</ArchiveButton></> : <ArchiveButton onClick={() => setEditing(true)}>Muokkaa perustietoja</ArchiveButton>}
+          <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+            <DialogTrigger asChild><button type="button" aria-label="Poista miniatyyri kokoelmasta" className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-destructive text-destructive transition-colors hover:bg-destructive/10"><Trash2 className="h-4 w-4"/></button></DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Poista miniatyyri kokoelmasta?</DialogTitle><DialogDescription>Tämä poistaa miniatyyrin omasta kokoelmastasi. Yhteinen miniatyyriluettelon tietue säilyy ennallaan.</DialogDescription></DialogHeader>
+              <DialogFooter><ArchiveButton onClick={() => setDeleteDialogOpen(false)} disabled={deleting}>Peruuta</ArchiveButton><ArchiveButton onClick={deleteMiniature} disabled={deleting}>{deleting ? "Poistetaan…" : "Poista kokoelmasta"}</ArchiveButton></DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
       <ArchiveCard className="mb-5">
         <div className="p-5 space-y-4">

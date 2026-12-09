@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowLeft, Loader2, Minus, Plus } from "lucide-react"
-import { getUserTCGCollection, updateTCGCollectionDetails, updateTCGCollectionQuantity } from "@/app/actions/tcg"
+import { ArrowLeft, Loader2, Minus, Plus, Trash2 } from "lucide-react"
+import { getUserTCGCollection, updateTCGCollectionDetails, updateTCGCollectionQuantity, removeCardFromCollection } from "@/app/actions/tcg"
 import { ArchiveButton, ArchiveCard, ArchiveFrame, ArchiveIconButton, archiveField } from "@/components/archive-frame"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 type TCGRow = {
   id: string
@@ -63,6 +64,8 @@ export default function TCGCardDetailPage() {
   const [editing, setEditing] = useState(false)
   const [personalDetailsEditing, setPersonalDetailsEditing] = useState(false)
   const [quantityBusy, setQuantityBusy] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState("")
 
   const loadCards = useCallback(async () => {
@@ -123,6 +126,16 @@ export default function TCGCardDetailPage() {
     setError("")
   }
 
+  async function deleteCard() {
+    if (!selectedRow) return
+    setDeleting(true)
+    setError("")
+    const result = await removeCardFromCollection(selectedRow.id)
+    setDeleting(false)
+    if (result.success) router.push("/collection")
+    else setError(result.error ?? "Kortin poistaminen kokoelmasta epäonnistui.")
+  }
+
   async function changeQuantity(delta: number) {
     if (!selectedRow) return
     setQuantityBusy(true)
@@ -167,6 +180,13 @@ export default function TCGCardDetailPage() {
         <button type="button" onClick={() => router.back()} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Takaisin kokoelmaan
         </button>
+        <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <DialogTrigger asChild><button type="button" aria-label="Poista kortti kokoelmasta" className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-destructive text-destructive transition-colors hover:bg-destructive/10"><Trash2 className="h-4 w-4"/></button></DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Poista kortti kokoelmasta?</DialogTitle><DialogDescription>Tämä poistaa kortin omasta kokoelmastasi. Kortin yhteinen tietue säilyy muiden käyttäjien käytössä.</DialogDescription></DialogHeader>
+            <DialogFooter><ArchiveButton onClick={() => setDeleteDialogOpen(false)} disabled={deleting}>Peruuta</ArchiveButton><ArchiveButton onClick={deleteCard} disabled={deleting}>{deleting ? "Poistetaan…" : "Poista kokoelmasta"}</ArchiveButton></DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
       <ArchiveCard className="mb-5">
         <div className="p-5 space-y-4">

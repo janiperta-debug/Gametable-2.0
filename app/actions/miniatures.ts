@@ -635,3 +635,18 @@ export async function updateUserMiniatureDetails(
   if (error) return { success: false, error: error.message }
   return { success: true }
 }
+
+
+export async function removeUserMiniatureFromCollection(id: string, kind: "catalog" | "custom"): Promise<{ success: boolean; error?: string }> {
+  if (!id) return { success: false, error: "Miniature ID is required" }
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "Not authenticated" }
+
+  const table = kind === "catalog" ? "mini_army_units" : "user_miniatures"
+  let query = supabase.from(table).delete().eq("id", id).eq("user_id", user.id)
+  if (kind === "catalog") query = query.eq("owned", true)
+  const { error } = await query
+  if (error) return { success: false, error: error.message }
+  return { success: true }
+}
