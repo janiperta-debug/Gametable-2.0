@@ -42,17 +42,7 @@ function SystemLogo({ name, src }: { name: string; src: string | null }) {
   )
 }
 
-export function MiniatureCollectionView({
-  cards,
-  onToggleWishlist,
-  onUpdateCollection,
-  showWishlistButton = true,
-}: {
-  cards: CollectionCardItem[]
-  onToggleWishlist?: (gameId: string, domain: CollectionEntry["domain"]) => void
-  onUpdateCollection?: () => void
-  showWishlistButton?: boolean
-}) {
+export function MiniatureCollectionView({ cards }: { cards: CollectionCardItem[] }) {
   const t = useTranslations()
   const [selectedSystem, setSelectedSystem] = useState<string | null>(null)
   const [query, setQuery] = useState("")
