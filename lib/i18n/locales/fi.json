@@ -504,7 +504,36 @@
       "unitCount": "{count} yksikköä",
       "collectionSummary": "{units} yksikköä · {models} mallia",
       "search": "Hae miniatyyreistä...",
-      "noResults": "Haulla ei löytynyt miniatyyrejä."
+      "noResults": "Haulla ei löytynyt miniatyyrejä.",
+      "models": "mallia",
+      "paintStatuses": {
+        "unpainted": "Maalaamaton",
+        "primed": "Pohjustettu",
+        "in_progress": "Kesken",
+        "painted": "Maalattu",
+        "based": "Basetettu"
+      }
+    },
+    "miniatureDetail": {
+      "back": "Takaisin kokoelmaan",
+      "backToCollection": "Palaa kokoelmaan",
+      "notFound": "Miniatyyriä ei löytynyt",
+      "loadFailed": "Miniatyyrin tietojen lataaminen epäonnistui.",
+      "saveFailed": "Miniatyyrin tallentaminen epäonnistui.",
+      "miniature": "Miniatyyri",
+      "name": "Nimi",
+      "system": "Peli",
+      "faction": "Ryhmittymä",
+      "unitType": "Yksikön tyyppi",
+      "basePoints": "Peruspisteet",
+      "modelCount": "Mallien määrä",
+      "points": "Pisteet yhteensä",
+      "paintStatus": "Maalauksen tila",
+      "imageUrl": "Kuvan URL",
+      "notes": "Muistiinpanot",
+      "warlord": "Merkitse sotapäälliköksi",
+      "saving": "Tallennetaan...",
+      "save": "Tallenna muutokset"
     }
   },
   "events": {
