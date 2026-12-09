@@ -42,7 +42,8 @@ export default function GameDetailPage() {
   const [userGame, setUserGame] = useState<Record<string, unknown> | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const isEditing = true
+  const isEditing = false
+  const [basicInfoDialogOpen, setBasicInfoDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
   const [categorySaving, setCategorySaving] = useState(false)
@@ -171,7 +172,7 @@ export default function GameDetailPage() {
       if (refreshed.game) setGame(refreshed.game)
       if (refreshed.userGame) setUserGame(refreshed.userGame)
       setEditImageFile(null)
-      setEditImagePreview(null)
+      setEditImagePreview(null)\n      setBasicInfoDialogOpen(false)
     } else {
       if (uploadedPath) {
         await createClient().storage.from("game-covers").remove([uploadedPath])
@@ -321,7 +322,23 @@ export default function GameDetailPage() {
             </>
           )}
 
-          {canEdit && <Button onClick={handleSave} disabled={saving} size="sm">{saving ? "Tallennetaan…" : "Tallenna omat tiedot"}</Button>}
+          {canEdit && (
+            <Dialog open={basicInfoDialogOpen} onOpenChange={setBasicInfoDialogOpen}>
+              <DialogTrigger asChild><Button variant="outline" size="sm">Muokkaa perustietoja</Button></DialogTrigger>
+              <DialogContent className="max-h-[85vh] overflow-y-auto">
+                <DialogHeader><DialogTitle>Muokkaa perustietoja</DialogTitle><DialogDescription>Muutokset tallennetaan vain omaan kokoelmaasi. Yhteisen peliluettelon tiedot eivät muutu.</DialogDescription></DialogHeader>
+                <div className="space-y-4">
+                  <div><Label htmlFor="name">Nimi</Label><Input id="name" value={editName} onChange={(e) => setEditName(e.target.value)} /></div>
+                  <div><Label htmlFor="year">Julkaisuvuosi</Label><Input id="year" type="number" value={editYear} onChange={(e) => setEditYear(e.target.value)} /></div>
+                  <div className="grid grid-cols-2 gap-3"><div><Label htmlFor="minPlayers">Pelaajia vähintään</Label><Input id="minPlayers" type="number" value={editMinPlayers} onChange={(e) => setEditMinPlayers(e.target.value)} /></div><div><Label htmlFor="maxPlayers">Pelaajia enintään</Label><Input id="maxPlayers" type="number" value={editMaxPlayers} onChange={(e) => setEditMaxPlayers(e.target.value)} /></div></div>
+                  <div className="grid grid-cols-2 gap-3"><div><Label htmlFor="minPlaytime">Kesto vähintään (min)</Label><Input id="minPlaytime" type="number" value={editMinPlaytime} onChange={(e) => setEditMinPlaytime(e.target.value)} /></div><div><Label htmlFor="maxPlaytime">Kesto enintään (min)</Label><Input id="maxPlaytime" type="number" value={editMaxPlaytime} onChange={(e) => setEditMaxPlaytime(e.target.value)} /></div></div>
+                  <div><Label htmlFor="description">Kuvaus</Label><Textarea id="description" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} className="min-h-[120px]" /></div>
+                  {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
+                </div>
+                <DialogFooter><Button variant="outline" onClick={handleCancel} disabled={saving}>Peruuta</Button><Button onClick={handleSave} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna omat perustiedot"}</Button></DialogFooter>
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
 
         {/* Game Content */}
@@ -361,7 +378,7 @@ export default function GameDetailPage() {
               )}
             </div>
 
-            {!isEditing && editError && <p role="alert" className="mb-4 text-sm text-destructive">{editError}</p>}
+            {editError && <p role="alert" className="mb-4 text-sm text-destructive">{editError}</p>}
               {/* Details */}
             <div className="flex-1 space-y-4">
               {isEditing ? (
