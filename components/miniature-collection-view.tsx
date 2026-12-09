@@ -149,7 +149,7 @@ export function MiniatureCollectionView({ cards }: { cards: CollectionCardItem[]
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       {item.card.modelCount != null && <span className="inline-flex items-center gap-1"><Layers className="h-3.5 w-3.5" />{item.card.modelCount} {t("collection.miniatureView.models")}</span>}
                       {item.card.pointsTotal != null && <span>{item.card.pointsTotal} pts</span>}
-                      {item.card.paintStatus && <span className="truncate">{item.card.paintStatus}</span>}
+                      {item.card.paintStatus && <span className="truncate">{t(`collection.miniatureView.paintStatuses.${item.card.paintStatus}`)}</span>}
                     </div>
                   </div>
                 </Link>
