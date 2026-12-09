@@ -541,6 +541,19 @@ export async function getGameById(gameId: string) {
     return { error: 'Game not found', game: null, userGame: null }
   }
 
+  // RPG source/catalog memberships enrich the RPG detail view.
+  const { data: rpgLinks } = await supabase
+    .from('rpg_catalog_items')
+    .select('rpg:rpg_catalog(id, name)')
+    .eq('game_id', gameId)
+
+  const rpgCatalogs = (rpgLinks ?? [])
+    .flatMap((row) => {
+      const relation = row.rpg as unknown as { id: string; name: string } | { id: string; name: string }[] | null
+      return Array.isArray(relation) ? relation : relation ? [relation] : []
+    })
+    .filter((item) => item.id && item.name)
+
   // Check if current user owns this game
   const { data: { user } } = await supabase.auth.getUser()
   let userGame = null
@@ -555,7 +568,7 @@ export async function getGameById(gameId: string) {
     userGame = data
   }
 
-  return { game, userGame, error: null }
+  return { game, userGame, rpgCatalogs, error: null }
 }
 
 // List the expansion catalog for a base game, flagging which ones the current
