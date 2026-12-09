@@ -367,7 +367,8 @@ export default function GameDetailPage() {
               )}
             </div>
 
-            {/* Details */}
+            {!isEditing && editError && <p role="alert" className="mb-4 text-sm text-destructive">{editError}</p>}
+              {/* Details */}
             <div className="flex-1 space-y-4">
               {isEditing ? (
                 <>
