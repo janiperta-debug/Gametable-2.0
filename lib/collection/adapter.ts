@@ -121,7 +121,7 @@ export function mapUserMiniatureToCollectionEntry(row: UserMiniatureRowLike): Co
     displayName: row.name,
     image: row.image_url ?? null,
     status: 'owned',
-    detailTarget: null,
+    detailTarget: "/collection/miniatures/" + row.id,
     metadata: {
       is_custom: true,
       model_count: row.model_count ?? 1,
@@ -289,8 +289,8 @@ export function mapMiniatureCollectionToCollectionEntry(row: MiniatureCollection
     displayName: row.custom_name || unit?.name || 'Unknown miniature',
     image: unit?.image_url ?? unit?.image_source_url ?? null,
     status: 'owned',
-    detailTarget: null,
-    metadata: buildMiniatureMetadata(row),
+    detailTarget: "/collection/miniatures/" + row.id,
+    metadata: { ...buildMiniatureMetadata(row), is_custom: false },
   }
 }
 
