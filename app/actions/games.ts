@@ -593,7 +593,19 @@ export async function getGameById(gameId: string) {
     userGame = data
   }
 
-  return { game, userGame, rpgCatalogs, error: null }
+  // Present personal overrides to the owner while preserving the shared catalog row.
+  const displayGame = userGame ? {
+    ...game,
+    name: userGame.personal_name ?? game.name,
+    year: userGame.personal_year ?? game.year,
+    min_players: userGame.personal_min_players ?? game.min_players,
+    max_players: userGame.personal_max_players ?? game.max_players,
+    min_playtime: userGame.personal_min_playtime ?? game.min_playtime,
+    max_playtime: userGame.personal_max_playtime ?? game.max_playtime,
+    description: userGame.personal_description ?? game.description,
+  } : game
+
+  return { game: displayGame, userGame, rpgCatalogs, error: null }
 }
 
 // List the expansion catalog for a base game, flagging which ones the current
