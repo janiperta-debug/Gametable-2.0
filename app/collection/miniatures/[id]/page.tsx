@@ -18,7 +18,6 @@ export default function MiniatureDetailPage() {
   const [detail, setDetail] = useState<MiniatureDetailData | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const isEditing = true
   const [error, setError] = useState("")
   const [name, setName] = useState("")
   const [systemName, setSystemName] = useState("")
@@ -31,6 +30,7 @@ export default function MiniatureDetailPage() {
   const [notes, setNotes] = useState("")
   const [isWarlord, setIsWarlord] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [personalDetailsEditing, setPersonalDetailsEditing] = useState(false)
   const [paintStatusPublic, setPaintStatusPublic] = useState(false)
   const [notesPublic, setNotesPublic] = useState(false)
   const [modelCountPublic, setModelCountPublic] = useState(false)
@@ -91,6 +91,7 @@ export default function MiniatureDetailPage() {
       return
     }
     await loadDetail()
+    setPersonalDetailsEditing(false)
   }
 
   function cancelEdit() {
@@ -105,6 +106,9 @@ export default function MiniatureDetailPage() {
     setImageUrl(detail.imageUrl ?? "")
     setNotes(detail.notes ?? "")
     setIsWarlord(detail.isWarlord)
+    setModelCountPublic(detail.modelCountPublic)
+    setPaintStatusPublic(detail.paintStatusPublic)
+    setNotesPublic(detail.notesPublic)
     setError("")
   }
 
@@ -133,8 +137,20 @@ export default function MiniatureDetailPage() {
         <button type="button" onClick={() => router.push(detail.systemCode || detail.systemName ? `/collection?category=miniatures&miniatureSystem=${encodeURIComponent(detail.systemCode || detail.systemName || "")}` : "/collection?category=miniatures")} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> {t("collection.miniatureDetail.back")}
         </button>
-        {editing ? <><ArchiveButton onClick={save} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton><ArchiveButton onClick={() => { cancelEdit(); setEditing(false) }} disabled={saving}>Peruuta</ArchiveButton></> : <ArchiveButton onClick={() => setEditing(true)}>Muokkaa tietoja</ArchiveButton>}
+        {editing ? <><ArchiveButton onClick={save} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton><ArchiveButton onClick={() => { cancelEdit(); setEditing(false) }} disabled={saving}>Peruuta</ArchiveButton></> : <ArchiveButton onClick={() => setEditing(true)}>Muokkaa perustietoja</ArchiveButton>}
       </div>
+      <ArchiveCard className="mb-5">
+        <div className="p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3"><div><h2 className="font-heading text-xl font-semibold">Omat kokoelmatiedot</h2><p className="mt-1 text-sm text-muted-foreground">Voit halutessasi jakaa valitsemiasi tietoja pelikavereille.</p></div>{!personalDetailsEditing && <ArchiveButton onClick={() => setPersonalDetailsEditing(true)}>Muokkaa tietoja</ArchiveButton>}</div>
+          {personalDetailsEditing ? <>
+            <div><label className={labelClass}>{t("collection.miniatureDetail.modelCount")}</label><input type="number" min="1" step="1" value={modelCount} onChange={(event) => setModelCount(event.target.value)} className={fieldClass}/><label className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={modelCountPublic} onChange={(event) => setModelCountPublic(event.target.checked)}/> Näytä pelikavereille</label></div>
+            <div><label className={labelClass}>{t("collection.miniatureDetail.paintStatus")}</label><select value={paintStatus} onChange={(event) => setPaintStatus(event.target.value as PaintStatus)} className={fieldClass}>{PAINT_STATUSES.map((status) => <option key={status} value={status}>{t(`collection.miniatureView.paintStatuses.${status}`)}</option>)}</select><label className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={paintStatusPublic} onChange={(event) => setPaintStatusPublic(event.target.checked)}/> Näytä pelikavereille</label></div>
+            <div><label className={labelClass}>{t("collection.miniatureDetail.notes")}</label><textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} className={`w-full rounded-md px-3 py-2 text-sm text-foreground ${archiveField}`}/><label className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={notesPublic} onChange={(event) => setNotesPublic(event.target.checked)}/> Näytä pelikavereille</label></div>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <div className="flex justify-end gap-2"><ArchiveButton onClick={() => { cancelEdit(); setPersonalDetailsEditing(false) }} disabled={saving}>Peruuta</ArchiveButton><ArchiveButton onClick={async () => { await save(); setPersonalDetailsEditing(false) }} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton></div>
+          </> : <div className="space-y-3 text-sm"><div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">{t("collection.miniatureDetail.modelCount")}</span><span className="font-medium">{detail.modelCount}</span></div><div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">{t("collection.miniatureDetail.paintStatus")}</span><span className="font-medium">{t(`collection.miniatureView.paintStatuses.${detail.paintStatus}`)}</span></div><div className="space-y-1"><span className="text-muted-foreground">{t("collection.miniatureDetail.notes")}</span><p className="whitespace-pre-wrap">{detail.notes || "Ei muistiinpanoja"}</p></div><p className="text-xs text-muted-foreground">{(modelCountPublic || paintStatusPublic || notesPublic) ? `Jaettuna pelikavereille: ${[modelCountPublic && "mallimäärä",paintStatusPublic && "maalaustilanne",notesPublic && "muistiinpanot"].filter(Boolean).join(", ")}` : "Omat tiedot näkyvät vain sinulle."}</p></div>}
+        </div>
+      </ArchiveCard>
       <ArchiveCard>
         <div className="p-4 sm:p-6">
           <div className="grid gap-6 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]">
@@ -158,9 +174,7 @@ export default function MiniatureDetailPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><p className="text-muted-foreground">{t("collection.miniatureDetail.modelCount")}</p><p className="mt-1 font-medium">{detail.modelCount}</p></div>
                 <div><p className="text-muted-foreground">{t("collection.miniatureDetail.points")}</p><p className="mt-1 font-medium">{detail.pointsTotal ?? detail.basePoints ?? "—"}</p></div>
-                <div><p className="text-muted-foreground">{t("collection.miniatureDetail.paintStatus")}</p><p className="mt-1 font-medium">{t(`collection.miniatureView.paintStatuses.${detail.paintStatus}`)}</p></div>
                 {detail.kind === "catalog" && <div><p className="text-muted-foreground">Rooli</p><p className="mt-1 font-medium">{detail.isWarlord ? "Warlord" : "Ei Warlord"}</p></div>}
               </div>
               {editing ? <div className="space-y-4">
@@ -174,26 +188,17 @@ export default function MiniatureDetailPage() {
                   <div><label className={labelClass}>{t("collection.miniatureDetail.unitType")}</label><input value={unitType} onChange={(event) => setUnitType(event.target.value)} className={fieldClass} /></div>
                 </>}
                 <div className="grid grid-cols-2 gap-3">
-                  <div><label className={labelClass}>{t("collection.miniatureDetail.modelCount")}</label><input type="number" min="1" step="1" value={modelCount} onChange={(event) => setModelCount(event.target.value)} className={fieldClass} /></div>
                   <div><label className={labelClass}>{t("collection.miniatureDetail.points")}</label><input type="number" min="0" step="1" value={pointsTotal} onChange={(event) => setPointsTotal(event.target.value)} placeholder={detail.basePoints == null ? "—" : String(detail.basePoints)} className={fieldClass} /></div>
                 </div>
-                <div>
-                  <label className={labelClass}>{t("collection.miniatureDetail.paintStatus")}</label>
-                  <select value={paintStatus} onChange={(event) => setPaintStatus(event.target.value as PaintStatus)} className={fieldClass}>
-                    {PAINT_STATUSES.map((status) => <option key={status} value={status}>{t(`collection.miniatureView.paintStatuses.${status}`)}</option>)}
-                  </select>
-                </div>
                 <div><label className={labelClass}>{t("collection.miniatureDetail.imageUrl")}</label><input type="url" value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} className={fieldClass} placeholder="https://..." /></div>
-                <div><label className={labelClass}>{t("collection.miniatureDetail.notes")}</label><textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} className={`w-full rounded-md px-3 py-2 text-sm text-foreground ${archiveField}`} /></div>
                 {detail.kind === "catalog" && (
                   <label className="flex items-center gap-3 rounded-lg border border-border/60 bg-background/40 p-3 text-sm text-foreground">
                     <input type="checkbox" checked={isWarlord} onChange={(event) => setIsWarlord(event.target.checked)} className="h-4 w-4 accent-[var(--archive-gold,#d9b65c)]" />
                     {t("collection.miniatureDetail.warlord")}
                   </label>
                 )}
-                <div className="space-y-2 rounded-lg border border-border/60 p-3 text-sm"><p className="font-medium">Jakaminen pelikavereille</p><label className="flex items-center gap-2"><input type="checkbox" checked={modelCountPublic} onChange={(event) => setModelCountPublic(event.target.checked)} /> Mallimäärä</label><label className="flex items-center gap-2"><input type="checkbox" checked={paintStatusPublic} onChange={(event) => setPaintStatusPublic(event.target.checked)} /> Maalaustilanne</label><label className="flex items-center gap-2"><input type="checkbox" checked={notesPublic} onChange={(event) => setNotesPublic(event.target.checked)} /> Muistiinpanot</label></div>
                 {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-              </div> : <div className="space-y-2 text-sm"><p className="text-muted-foreground">Omat kokoelmatiedot</p><p>Mallimäärä: {detail.modelCount}</p><p>Maalaustilanne: {t(`collection.miniatureView.paintStatuses.${detail.paintStatus}`)}</p><p>Omat muistiinpanot: {detail.notes || "Ei muistiinpanoja"}</p><p className="text-xs text-muted-foreground">{modelCountPublic || paintStatusPublic || notesPublic ? "Valitut tiedot jaetaan pelikavereille." : "Omat tiedot näkyvät vain sinulle."}</p></div>}
+              </div> : null}
               {!editing && error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
             </div>
           </div>

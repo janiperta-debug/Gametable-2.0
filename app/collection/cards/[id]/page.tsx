@@ -57,11 +57,11 @@ export default function TCGCardDetailPage() {
   const [condition, setCondition] = useState("near_mint")
   const [foil, setFoil] = useState(false)
   const [saving, setSaving] = useState(false)
-  const isEditing = true
   const [customImageUrl, setCustomImageUrl] = useState("")
   const [conditionPublic, setConditionPublic] = useState(false)
   const [foilPublic, setFoilPublic] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [personalDetailsEditing, setPersonalDetailsEditing] = useState(false)
   const [quantityBusy, setQuantityBusy] = useState(false)
   const [error, setError] = useState("")
 
@@ -162,8 +162,19 @@ export default function TCGCardDetailPage() {
         <button type="button" onClick={() => router.back()} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Takaisin kokoelmaan
         </button>
-        <div className="flex items-center gap-2">{editing ? <><ArchiveButton onClick={saveDetails} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton><ArchiveButton onClick={() => { cancelEdit(); setEditing(false) }} disabled={saving}>Peruuta</ArchiveButton></> : <ArchiveButton onClick={() => setEditing(true)}>Muokkaa tietoja</ArchiveButton>}</div>
+        <div className="flex items-center gap-2">{editing ? <><ArchiveButton onClick={saveDetails} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton><ArchiveButton onClick={() => { cancelEdit(); setEditing(false) }} disabled={saving}>Peruuta</ArchiveButton></> : <ArchiveButton onClick={() => setEditing(true)}>Muokkaa perustietoja</ArchiveButton>}</div>
       </div>
+      <ArchiveCard className="mb-5">
+        <div className="p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3"><div><h2 className="font-heading text-xl font-semibold">Omat kokoelmatiedot</h2><p className="mt-1 text-sm text-muted-foreground">Voit halutessasi jakaa valitsemiasi tietoja pelikavereille.</p></div>{!personalDetailsEditing && <ArchiveButton onClick={() => setPersonalDetailsEditing(true)}>Muokkaa tietoja</ArchiveButton>}</div>
+          {personalDetailsEditing ? <>
+            <div className="space-y-2"><label className="block text-sm font-medium">Kortin kunto</label><select value={condition} onChange={(event) => setCondition(event.target.value)} className={`h-11 w-full rounded-md px-3 text-sm text-foreground ${archiveField}`}>{CONDITIONS.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select><label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={conditionPublic} onChange={(event) => setConditionPublic(event.target.checked)}/> Näytä pelikavereille</label></div>
+            <div className="space-y-2"><label className="block text-sm font-medium">Kortin versio</label><label className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/40 p-3 text-sm"><span>{foil ? "Foil" : "Non-foil"}</span><span className="flex items-center gap-2"><input type="checkbox" checked={foil} onChange={(event) => setFoil(event.target.checked)}/> Foil</span></label><label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={foilPublic} onChange={(event) => setFoilPublic(event.target.checked)}/> Näytä pelikavereille</label></div>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <div className="flex justify-end gap-2"><ArchiveButton onClick={() => { cancelEdit(); setPersonalDetailsEditing(false) }} disabled={saving}>Peruuta</ArchiveButton><ArchiveButton onClick={async () => { await saveDetails(); }} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton></div>
+          </> : <div className="space-y-3 text-sm"><div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Kortin kunto</span><span className="font-medium">{CONDITIONS.find(([value]) => value === (selectedRow.condition ?? "near_mint"))?.[1] ?? "Near Mint"}</span></div><div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Kortin versio</span><span className="font-medium">{selectedRow.foil ? "Foil" : "Non-foil"}</span></div><p className="text-xs text-muted-foreground">{conditionPublic || foilPublic ? `Jaettuna pelikavereille: ${[conditionPublic && "kunto",foilPublic && "versio"].filter(Boolean).join(", ")}` : "Omat tiedot näkyvät vain sinulle."}</p></div>}
+        </div>
+      </ArchiveCard>
       <ArchiveCard>
         <div className="p-4 sm:p-6">
           <div className="grid gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]">
@@ -182,20 +193,8 @@ export default function TCGCardDetailPage() {
                 {card.set_code && <div><dt className="text-muted-foreground">Settikoodi</dt><dd className="mt-1 font-medium text-foreground">{card.set_code}</dd></div>}
                 {card.rarity && <div><dt className="text-muted-foreground">Harvinaisuus</dt><dd className="mt-1 font-medium text-foreground">{card.rarity}</dd></div>}
                 {card.external_id && <div><dt className="text-muted-foreground">Korttitunniste</dt><dd className="mt-1 break-all font-medium text-foreground">{card.external_id}</dd></div>}
-                <div><dt className="text-muted-foreground">Kunto</dt><dd className="mt-1 font-medium text-foreground">{CONDITIONS.find(([value]) => value === (selectedRow.condition ?? "near_mint"))?.[1] ?? "Near Mint"}</dd></div>
-                <div><dt className="text-muted-foreground">Versio</dt><dd className="mt-1 font-medium text-foreground">{selectedRow.foil ? "Foil" : "Non-foil"}</dd></div>
               </dl>
-              {editing ? <><div className="space-y-2">
-                <label htmlFor="card-condition" className="block text-sm font-medium text-foreground">Kortin kunto</label>
-                <select id="card-condition" value={condition} onChange={(event) => setCondition(event.target.value)} className={`h-11 w-full rounded-md px-3 text-sm text-foreground ${archiveField}`}>
-                  {CONDITIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </div>
-              <label className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/40 p-3 text-sm text-foreground">
-                <span><span className="block font-medium">Kortin versio</span><span className="text-muted-foreground">{foil ? "Foil" : "Non-foil"}</span></span>
-                <span className="flex items-center gap-2"><input type="checkbox" checked={foil} onChange={(event) => setFoil(event.target.checked)} className="h-4 w-4 accent-[var(--archive-gold,#d9b65c)]" /> Foil</span>
-              </label>
-              <label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={conditionPublic} onChange={(event) => setConditionPublic(event.target.checked)} /> Jaa kortin kunto pelikavereille</label><label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={foilPublic} onChange={(event) => setFoilPublic(event.target.checked)} /> Jaa kortin versio pelikavereille</label><div className="space-y-2"><label htmlFor="card-personal-image" className="block text-sm font-medium text-foreground">Oma kuvan URL</label><input id="card-personal-image" type="url" value={customImageUrl} onChange={(event) => setCustomImageUrl(event.target.value)} placeholder="https://…" className={`h-11 w-full rounded-md px-3 text-sm text-foreground ${archiveField}`} /></div></> : <p className="text-xs text-muted-foreground">{conditionPublic || foilPublic ? "Valitut tiedot jaetaan pelikavereille." : "Omat tiedot näkyvät vain sinulle."}</p>}
+              {editing && <div className="space-y-2"><label htmlFor="card-personal-image" className="block text-sm font-medium text-foreground">Oma kuvan URL</label><input id="card-personal-image" type="url" value={customImageUrl} onChange={(event) => setCustomImageUrl(event.target.value)} placeholder="https://…" className={`h-11 w-full rounded-md px-3 text-sm text-foreground ${archiveField}`} /></div>}
               <ArchiveFrame weight="thin" corners={false} centerOrnaments={false}>
                 <div className="flex items-center justify-between gap-3 p-3">
                   <div><p className="text-sm text-muted-foreground">Kokoelmassa</p><p className="text-xl font-semibold text-foreground">×{quantity}</p></div>
