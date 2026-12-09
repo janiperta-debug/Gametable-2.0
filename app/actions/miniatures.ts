@@ -446,3 +446,164 @@ export async function getUserMiniatureCollection(system?: MiniatureSystem) {
     return { success: false, error: "Failed to fetch collection", data: [] }
   }
 }
+
+
+export interface MiniatureDetailData {
+  id: string
+  kind: "catalog" | "custom"
+  name: string
+  systemName: string | null
+  systemCode: string | null
+  factionName: string | null
+  unitType: string | null
+  modelCount: number
+  pointsTotal: number | null
+  basePoints: number | null
+  paintStatus: PaintStatus
+  imageUrl: string | null
+  notes: string | null
+  isWarlord: boolean
+}
+
+export async function getUserMiniatureDetails(id: string): Promise<{ success: boolean; error?: string; data?: MiniatureDetailData }> {
+  if (!id) return { success: false, error: "Miniature ID is required" }
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "Not authenticated" }
+
+  const { data: catalogRow, error: catalogError } = await supabase
+    .from("mini_army_units")
+    .select(`
+      id, model_count, points_total, paint_status, custom_name, is_warlord,
+      unit:mini_units (
+        id, name, unit_type, base_points, image_url, image_source_url,
+        faction:mini_factions ( name, system:mini_systems ( code, name ) )
+      )
+    `)
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("owned", true)
+    .maybeSingle()
+
+  if (catalogError) return { success: false, error: catalogError.message }
+  if (catalogRow) {
+    const unit = Array.isArray(catalogRow.unit) ? catalogRow.unit[0] : catalogRow.unit
+    const faction = Array.isArray(unit?.faction) ? unit.faction[0] : unit?.faction
+    const system = Array.isArray(faction?.system) ? faction.system[0] : faction?.system
+    return {
+      success: true,
+      data: {
+        id: catalogRow.id,
+        kind: "catalog",
+        name: catalogRow.custom_name || unit?.name || "Unknown miniature",
+        systemName: system?.name ?? null,
+        systemCode: system?.code ?? null,
+        factionName: faction?.name ?? null,
+        unitType: unit?.unit_type ?? null,
+        modelCount: catalogRow.model_count ?? 1,
+        pointsTotal: catalogRow.points_total ?? null,
+        basePoints: unit?.base_points ?? null,
+        paintStatus: mapMiniaturePaintStatus(catalogRow.paint_status) ?? "unpainted",
+        imageUrl: unit?.image_url ?? unit?.image_source_url ?? null,
+        notes: null,
+        isWarlord: catalogRow.is_warlord === true,
+      },
+    }
+  }
+
+  const { data: customRow, error: customError } = await supabase
+    .from("user_miniatures")
+    .select("id, name, system_name, faction_name, unit_type, model_count, points_total, paint_status, image_url, notes")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle()
+
+  if (customError) return { success: false, error: customError.message }
+  if (!customRow) return { success: false, error: "Miniature not found or access denied" }
+
+  return {
+    success: true,
+    data: {
+      id: customRow.id,
+      kind: "custom",
+      name: customRow.name,
+      systemName: customRow.system_name,
+      systemCode: null,
+      factionName: customRow.faction_name,
+      unitType: customRow.unit_type,
+      modelCount: customRow.model_count ?? 1,
+      pointsTotal: customRow.points_total,
+      basePoints: null,
+      paintStatus: mapMiniaturePaintStatus(customRow.paint_status) ?? "unpainted",
+      imageUrl: customRow.image_url,
+      notes: customRow.notes,
+      isWarlord: false,
+    },
+  }
+}
+
+export interface UpdateMiniatureDetailsInput {
+  name: string
+  systemName?: string
+  factionName?: string
+  unitType?: string
+  modelCount: number
+  pointsTotal?: number | null
+  paintStatus: PaintStatus
+  imageUrl?: string
+  notes?: string
+  isWarlord?: boolean
+}
+
+export async function updateUserMiniatureDetails(
+  id: string,
+  kind: "catalog" | "custom",
+  input: UpdateMiniatureDetailsInput,
+): Promise<{ success: boolean; error?: string }> {
+  const name = input.name.trim()
+  if (!id || !name) return { success: false, error: "Miniature name is required" }
+  if (!Number.isInteger(input.modelCount) || input.modelCount < 1) return { success: false, error: "Model count must be a positive integer" }
+  if (input.pointsTotal != null && (!Number.isInteger(input.pointsTotal) || input.pointsTotal < 0)) return { success: false, error: "Points must be a non-negative integer" }
+  const paintStatus = mapMiniaturePaintStatus(input.paintStatus)
+  if (!paintStatus) return { success: false, error: "Invalid miniature paint status" }
+
+  const imageUrl = input.imageUrl?.trim() || null
+  if (kind === "custom" && imageUrl) {
+    try {
+      const parsed = new URL(imageUrl)
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("Invalid protocol")
+    } catch {
+      return { success: false, error: "Image URL must be a valid HTTP or HTTPS URL" }
+    }
+  }
+
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "Not authenticated" }
+
+  if (kind === "custom") {
+    const { error } = await supabase.from("user_miniatures").update({
+      name,
+      system_name: input.systemName?.trim() || null,
+      faction_name: input.factionName?.trim() || null,
+      unit_type: input.unitType?.trim() || null,
+      model_count: input.modelCount,
+      points_total: input.pointsTotal ?? null,
+      paint_status: paintStatus,
+      image_url: imageUrl,
+      notes: input.notes?.trim() || null,
+    }).eq("id", id).eq("user_id", user.id)
+    if (error) return { success: false, error: error.message }
+    return { success: true }
+  }
+
+  const { error } = await supabase.from("mini_army_units").update({
+    model_count: input.modelCount,
+    points_total: input.pointsTotal ?? null,
+    paint_status: paintStatus,
+    custom_name: name,
+    is_warlord: input.isWarlord === true,
+  }).eq("id", id).eq("user_id", user.id).eq("owned", true)
+  if (error) return { success: false, error: error.message }
+  return { success: true }
+}
