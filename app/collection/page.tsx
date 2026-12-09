@@ -7,6 +7,7 @@ import { CollectionFilters } from "@/components/collection-filters"
 import { GameGrid } from "@/components/game-grid"
 import { GameList } from "@/components/game-list"
 import { TCGCollectionView } from "@/components/tcg-collection-view"
+import { MiniatureCollectionView } from "@/components/miniature-collection-view"
 import { DiscoverGames } from "@/components/discover-games"
 import { ThemeHero } from "@/components/theme-hero"
 import { ArchiveButton, ArchiveToggle } from "@/components/archive-frame"
@@ -204,6 +205,13 @@ export default function Collection() {
                   </div>
                 ) : selectedCategory === "trading-cards" ? (
                   <TCGCollectionView entries={collectionEntries} onUpdate={handleUpdateCollection} />
+                ) : selectedCategory === "miniatures" ? (
+                  <MiniatureCollectionView
+                    cards={filteredAndSortedGames}
+                    onToggleWishlist={handleToggleWishlist}
+                    onUpdateCollection={handleUpdateCollection}
+                    showWishlistButton={true}
+                  />
                 ) : viewMode === "grid" ? (
                   <GameGrid
                     cards={filteredAndSortedGames}
