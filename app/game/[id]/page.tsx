@@ -282,7 +282,7 @@ export default function GameDetailPage() {
                 <Edit className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">{t("game.edit")}</span>
               </Button>
-              {(game.category === "board_game" || game.category === "rpg") && <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+              {((game.category === "board_game" || game.category === "rpg") || ((game.category === "trading_card" || game.category === "miniature") && !!game.bgg_id)) && <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" size="sm" className="text-muted-foreground">Korjaa kategoria</Button>
                 </DialogTrigger>
@@ -290,12 +290,14 @@ export default function GameDetailPage() {
                   <DialogHeader>
                     <DialogTitle>Korjaa pelin kategoria</DialogTitle>
                     <DialogDescription>
-                      Tämä muuttaa yhteisen peliluettelon tietuetta ja vaikuttaa kaikkiin käyttäjiin, joilla peli on kokoelmassaan. Tämä toiminto on tarkoitettu vain lautapelin ja roolipelin väliseen korjaukseen.
+                      Muutos päivittää yhteisen peliluettelon tietueen kaikille käyttäjille. Lautapelin ja roolipelin välillä voi vaihtaa kumpaankin suuntaan. BGG:stä tuodun virheellisesti kortti- tai miniatyyrikategoriaan luokitellun pelin voi palauttaa lautapeliksi. Oikeiden kortti- ja miniatyyritietueiden omat kokoelmat eivät muutu.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="flex flex-col gap-2">
                     <Button variant={game.category === "board_game" ? "default" : "outline"} disabled={categorySaving || game.category === "board_game"} onClick={() => handleCategoryCorrection("board_game")}>Lautapeli</Button>
-                    <Button variant={game.category === "rpg" ? "default" : "outline"} disabled={categorySaving || game.category === "rpg"} onClick={() => handleCategoryCorrection("rpg")}>Roolipeli</Button>
+                    {(game.category === "board_game" || game.category === "rpg") && (
+                      <Button variant={game.category === "rpg" ? "default" : "outline"} disabled={categorySaving || game.category === "rpg"} onClick={() => handleCategoryCorrection("rpg")}>Roolipeli</Button>
+                    )}
                   </div>
                   {categorySaving && <p className="text-sm text-muted-foreground">Tallennetaan…</p>}
                 </DialogContent>
