@@ -92,7 +92,7 @@ export default function MiniatureDetailPage() {
         <ArchiveCard><div className="space-y-4 p-5">
           <h1 className="font-heading text-xl font-semibold">{t("collection.miniatureDetail.notFound")}</h1>
           <p className="text-sm text-muted-foreground">{error}</p>
-          <ArchiveButton onClick={() => router.push("/collection")}>{t("collection.miniatureDetail.backToCollection")}</ArchiveButton>
+          <ArchiveButton onClick={() => router.push(detail ? (detail.systemCode || detail.systemName ? `/collection?category=miniatures&miniatureSystem=${encodeURIComponent(detail.systemCode || detail.systemName || "")}` : "/collection?category=miniatures") : "/collection?category=miniatures")}>{t("collection.miniatureDetail.backToCollection")}</ArchiveButton>
         </div></ArchiveCard>
       </main>
     )
@@ -104,7 +104,7 @@ export default function MiniatureDetailPage() {
   return (
     <main className="container mx-auto max-w-5xl px-4 py-6">
       <div className="mb-5">
-        <button type="button" onClick={() => router.back()} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+        <button type="button" onClick={() => router.push(detail.systemCode || detail.systemName ? `/collection?category=miniatures&miniatureSystem=${encodeURIComponent(detail.systemCode || detail.systemName || "")}` : "/collection?category=miniatures")} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> {t("collection.miniatureDetail.back")}
         </button>
       </div>
