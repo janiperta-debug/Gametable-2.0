@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type SyntheticEvent } from "react"
+import { useEffect, useState } from "react"
 import {
   ArchiveCard,
   ArchiveCardContent,
@@ -57,6 +57,51 @@ const TCG_GAME_LABELS: Record<TCGSearchResult["game"], string> = {
   gundam: "Gundam Card Game",
   "star-wars-unlimited": "Star Wars: Unlimited",
   "dragon-ball-fusion-world": "Dragon Ball Fusion World",
+}
+
+const TCG_LOGOS: Record<TCGSearchResult["game"], string> = {
+  magic: "/images/tcg-logos/magic.svg",
+  pokemon: "/images/tcg-logos/pokemon.svg",
+  lorcana: "/images/tcg-logos/lorcana.svg",
+  yugioh: "/images/tcg-logos/yugioh.svg",
+  "flesh-and-blood": "/images/tcg-logos/flesh-and-blood.svg",
+  "one-piece": "/images/tcg-logos/one-piece.svg",
+  riftbound: "/images/tcg-logos/riftbound.svg",
+  digimon: "/images/tcg-logos/digimon.svg",
+  gundam: "/images/tcg-logos/gundam.svg",
+  "star-wars-unlimited": "/images/tcg-logos/star-wars-unlimited.svg",
+  "dragon-ball-fusion-world": "/images/tcg-logos/dragon-ball-fusion-world.svg",
+}
+
+function SearchResultImage({
+  src,
+  logoSrc,
+  fallback,
+  alt,
+  className,
+  fit = "cover",
+}: {
+  src?: string | null
+  logoSrc?: string | null
+  fallback: string
+  alt: string
+  className: string
+  fit?: "cover" | "contain"
+}) {
+  const [stage, setStage] = useState<"primary" | "logo" | "fallback">(src ? "primary" : logoSrc ? "logo" : "fallback")
+  const currentSrc = stage === "primary" ? src : stage === "logo" ? logoSrc : fallback
+
+  return (
+    <img
+      src={currentSrc || fallback}
+      alt={stage === "primary" ? alt : ""}
+      aria-hidden={stage !== "primary"}
+      className={cn(className, fit === "contain" ? "object-contain" : "object-cover")}
+      onError={() => {
+        setStage((current) => current === "primary" && logoSrc ? "logo" : "fallback")
+      }}
+    />
+  )
 }
 
 function handleFallbackImage(event: SyntheticEvent<HTMLImageElement>, fallback: string) {
@@ -749,17 +794,14 @@ export function DiscoverGames() {
         // TCG Card display with image
         <ArchiveCard key={getSearchResultId(game)} scrim={false} corners={false} centerOrnaments={false} className="overflow-hidden cursor-pointer group" onClick={() => handleSelectGame(getSearchResultId(game))}>
           <div className="relative aspect-[2.5/3.5] bg-surface/50">
-            {(game as TCGSearchResult).imageUrl ? (
-              <img 
-                src={(game as TCGSearchResult).imageUrl} 
-                alt={game.name}
-                className="w-full h-full object-contain"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                <span className="text-xs text-center p-2">{t("common.noImage")}</span>
-              </div>
-            )}
+            <SearchResultImage
+              src={(game as TCGSearchResult).imageUrl || (game as TCGSearchResult).thumbnailUrl}
+              logoSrc={TCG_LOGOS[(game as TCGSearchResult).game]}
+              fallback={CATEGORY_FALLBACK_IMAGES.trading_card}
+              alt={game.name}
+              className="h-full w-full"
+              fit="contain"
+            />
             {loadingDetails === game.id && (
               <div className="absolute inset-0 bg-background/80 flex items-center justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-accent-gold" />
@@ -799,12 +841,15 @@ export function DiscoverGames() {
               <div className="w-24 h-24 flex-shrink-0 bg-surface/30 flex items-center justify-center border-r border-accent-gold/10 overflow-hidden">
                 {loadingDetails === getSearchResultId(game) ? (
                   <Loader2 className="h-8 w-8 animate-spin text-accent-gold" />
-                ) : selectedCategory === "miniature" && ((game as MiniatureSearchResult).imageUrl || (game as MiniatureSearchResult).imageSourceUrl) ? (
-                  <img
-                    src={`/api/miniatures/image?url=${encodeURIComponent((game as MiniatureSearchResult).imageUrl || "")}`}
+                ) : selectedCategory === "miniature" ? (
+                  <SearchResultImage
+                    src={(game as MiniatureSearchResult).imageUrl || (game as MiniatureSearchResult).imageSourceUrl
+                      ? `/api/miniatures/image?url=${encodeURIComponent((game as MiniatureSearchResult).imageUrl || (game as MiniatureSearchResult).imageSourceUrl || "")}`
+                      : null}
+                    logoSrc={`/images/miniature-logos/${(game as MiniatureSearchResult).systemCode}.svg`}
+                    fallback={CATEGORY_FALLBACK_IMAGES.miniature}
                     alt={game.name}
-                    className="w-full h-full object-cover"
-                    onError={(event) => handleFallbackImage(event, CATEGORY_FALLBACK_IMAGES.miniature)}
+                    className="h-full w-full"
                   />
                 ) : (game as BGGSearchResult).thumbnail ? (
                   <img
