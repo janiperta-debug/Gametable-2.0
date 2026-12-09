@@ -350,26 +350,36 @@ export async function addGameToCollection(
   return { success: true, gameId }
 }
 
-export async function removeGameFromCollection(userGameId: string) {
+export async function removeGameFromCollection(userGameId: string): Promise<{ success: boolean; error?: string }> {
+  if (!userGameId) return { success: false, error: 'Missing collection entry ID' }
+
   const supabase = await createClient()
-  
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
-    return { error: 'Not authenticated' }
+    return { success: false, error: 'Not authenticated' }
   }
 
-  const { error } = await supabase
+  const { data: deletedRow, error } = await supabase
     .from('user_games')
     .delete()
     .eq('id', userGameId)
-    .eq('user_id', user.id) // RLS ensures this, but explicit for safety
+    .eq('user_id', user.id)
+    .select('id')
+    .maybeSingle()
 
   if (error) {
-    console.error('Error removing game:', error)
-    return { error: error.message }
+    console.error('Error removing game from collection:', { userGameId, userId: user.id, error })
+    return { success: false, error: error.message }
+  }
+
+  if (!deletedRow) {
+    console.warn('Game collection entry was not deleted because no matching owned row was found:', { userGameId, userId: user.id })
+    return { success: false, error: 'Merkintää ei poistettu. Tietuetta ei löytynyt tai sitä ei voi poistaa.' }
   }
 
   revalidatePath('/collection')
+  revalidatePath('/game/' + deletedRow.id)
   return { success: true }
 }
 
