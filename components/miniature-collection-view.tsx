@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react"
 import Image from "next/image"
 import { Search, ArrowLeft } from "lucide-react"
-import { ArchiveCard, ArchiveFrame, archiveField } from "@/components/archive-frame"
+import { ArchiveCard, archiveField } from "@/components/archive-frame"
 import { CollectionCard } from "@/components/collection-card"
 import type { CollectionCardItem, CollectionEntry } from "@/lib/types/collection"
 import { useTranslations } from "@/lib/i18n"
@@ -137,9 +137,13 @@ export function MiniatureCollectionView({
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visibleItems.map((item) => (
-            <ArchiveFrame key={item.entry.ownershipId} weight="hairline" className="min-w-0">
-              <CollectionCard item={item} onToggleWishlist={onToggleWishlist} onUpdateCollection={onUpdateCollection} showWishlistButton={showWishlistButton} />
-            </ArchiveFrame>
+            <CollectionCard
+              key={item.entry.ownershipId}
+              item={item}
+              onToggleWishlist={onToggleWishlist}
+              onUpdateCollection={onUpdateCollection}
+              showWishlistButton={showWishlistButton}
+            />
           ))}
         </div>
       )}
