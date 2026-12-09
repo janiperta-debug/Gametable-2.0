@@ -68,16 +68,16 @@ export default async function PublicProfilePage({ params }: PageProps) {
       .eq("status", "owned")
     
     games = (userGames || [])
-      .map(ug => ({ ...(ug.game as NonNullable<typeof ug.game>), condition: ug.condition, personal_rating: ug.personal_rating, notes: ug.notes, condition_public: ug.condition_public === true, personal_rating_public: ug.personal_rating_public === true, notes_public: ug.notes_public === true }))
-      .filter((g): g is { 
-        id: string
-        name: string
-        thumbnail_url: string | null
-        category: string | null
-        min_players: number | null
-        max_players: number | null
-        year: number | null
-      } => g !== null)
+      .filter(ug => ug.game !== null)
+      .map(ug => ({
+        ...(ug.game as NonNullable<typeof ug.game>),
+        condition: ug.condition,
+        personal_rating: ug.personal_rating,
+        notes: ug.notes,
+        condition_public: ug.condition_public === true,
+        personal_rating_public: ug.personal_rating_public === true,
+        notes_public: ug.notes_public === true,
+      }))
   }
 
   // Calculate category counts
