@@ -426,7 +426,6 @@ export async function updateGame(
   gameId: string,
   updates: {
     name?: string
-    category?: GameCategory
     year?: number | null
     min_players?: number | null
     max_players?: number | null
@@ -463,6 +462,60 @@ export async function updateGame(
     console.error('Error updating game:', error)
     return { error: error.message }
   }
+
+  revalidatePath('/collection')
+  revalidatePath(`/game/${gameId}`)
+  return { success: true }
+}
+
+// Correct a legacy games-catalog category. This deliberately supports only
+// board games and RPGs; TCG and miniatures use separate catalog/ownership models.
+export async function reclassifyGameCategory(
+  gameId: string,
+  category: 'board_game' | 'rpg'
+) {
+  if (!gameId || !['board_game', 'rpg'].includes(category)) {
+    return { error: 'Virheellinen kategoriakorjaus.' }
+  }
+
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not authenticated' }
+
+  const { data: ownership } = await supabase
+    .from('user_games')
+    .select('id')
+    .eq('user_id', user.id)
+    .eq('game_id', gameId)
+    .maybeSingle()
+  if (!ownership) return { error: 'Et voi korjata peliä, jota ei ole kokoelmassasi.' }
+
+  const { data: current, error: readError } = await supabase
+    .from('games')
+    .select('id, category')
+    .eq('id', gameId)
+    .maybeSingle()
+  if (readError || !current) return { error: readError?.message || 'Peliä ei löytynyt.' }
+  if (!['board_game', 'rpg'].includes(current.category)) {
+    return { error: 'Tämän tietuetyypin kategoriaa ei voi korjata tässä näkymässä.' }
+  }
+  if (current.category === category) return { success: true, unchanged: true }
+
+  if (category === 'rpg') {
+    const { count } = await supabase
+      .from('game_expansions')
+      .select('id', { count: 'exact', head: true })
+      .eq('base_game_id', gameId)
+    if ((count ?? 0) > 0) {
+      return { error: 'Tällä lautapelillä on lisäosia. Siirtoa roolipeliksi ei voi tehdä ennen niiden käsittelyä.' }
+    }
+  }
+
+  const { error } = await supabase
+    .from('games')
+    .update({ category })
+    .eq('id', gameId)
+  if (error) return { error: error.message }
 
   revalidatePath('/collection')
   revalidatePath(`/game/${gameId}`)
