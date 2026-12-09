@@ -26,7 +26,7 @@ import {
 import { ArrowLeft, Edit, Save, X, Star, Users, Clock, Loader2, Trash2 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { getGameById, updateGame, updateUserGame, removeGameFromCollection, type GameCategory } from "@/app/actions/games"
+import { getGameById, updateGame, updateUserGame, removeGameFromCollection, reclassifyGameCategory, type GameCategory } from "@/app/actions/games"
 import { GameExpansions } from "@/components/game-expansions"
 import { useTranslations } from "@/lib/i18n"
 import { ArchiveCard } from "@/components/archive-frame"
@@ -51,11 +51,13 @@ export default function GameDetailPage() {
   const [saving, setSaving] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
+  const [categorySaving, setCategorySaving] = useState(false)
+  const [rpgCatalogs, setRpgCatalogs] = useState<{ id: string; name: string }[]>([])
   const [deleting, setDeleting] = useState(false)
 
   // Edit form state
   const [editName, setEditName] = useState("")
-  const [editCategory, setEditCategory] = useState<GameCategory>("board_game")
   const [editYear, setEditYear] = useState("")
   const [editMinPlayers, setEditMinPlayers] = useState("")
   const [editMaxPlayers, setEditMaxPlayers] = useState("")
@@ -80,7 +82,7 @@ export default function GameDetailPage() {
         setUserGame(result.userGame)
         // Initialize edit form
         setEditName(result.game.name || "")
-        setEditCategory((result.game.category as GameCategory) || "board_game")
+        setRpgCatalogs(result.rpgCatalogs ?? [])
         setEditYear(result.game.year?.toString() || "")
         setEditMinPlayers(result.game.min_players?.toString() || "")
         setEditMaxPlayers(result.game.max_players?.toString() || "")
@@ -152,7 +154,6 @@ export default function GameDetailPage() {
 
     const result = await updateGame(gameId, {
       name: editName,
-      category: editCategory,
       year: editYear ? parseInt(editYear) : null,
       min_players: editMinPlayers ? parseInt(editMinPlayers) : null,
       max_players: editMaxPlayers ? parseInt(editMaxPlayers) : null,
@@ -188,6 +189,23 @@ export default function GameDetailPage() {
     setSaving(false)
   }
 
+  const handleCategoryCorrection = async (category: "board_game" | "rpg") => {
+    if (!game || category === game.category) return
+    setCategorySaving(true)
+    setEditError(null)
+    const result = await reclassifyGameCategory(gameId, category)
+    if (result.success) {
+      const refreshed = await getGameById(gameId)
+      if (refreshed.game) setGame(refreshed.game)
+      if (refreshed.userGame) setUserGame(refreshed.userGame)
+      setRpgCatalogs(refreshed.rpgCatalogs ?? [])
+      setCategoryDialogOpen(false)
+    } else {
+      setEditError(result.error || "Kategorian korjaaminen epäonnistui.")
+    }
+    setCategorySaving(false)
+  }
+
   const handleDelete = async () => {
     if (!userGame) return
     setDeleting(true)
@@ -211,7 +229,6 @@ export default function GameDetailPage() {
     // Reset form to original values
     if (game) {
       setEditName(game.name as string || "")
-      setEditCategory((game.category as GameCategory) || "board_game")
       setEditYear((game.year as number)?.toString() || "")
       setEditMinPlayers((game.min_players as number)?.toString() || "")
       setEditMaxPlayers((game.max_players as number)?.toString() || "")
@@ -272,6 +289,24 @@ export default function GameDetailPage() {
                 <Edit className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">{t("game.edit")}</span>
               </Button>
+              <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="outline" size="sm" className="text-muted-foreground">Korjaa kategoria</Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Korjaa pelin kategoria</DialogTitle>
+                    <DialogDescription>
+                      Tämä muuttaa yhteisen peliluettelon tietuetta ja vaikuttaa kaikkiin käyttäjiin, joilla peli on kokoelmassaan. Tämä toiminto on tarkoitettu vain lautapelin ja roolipelin väliseen korjaukseen.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="flex flex-col gap-2">
+                    <Button variant={game.category === "board_game" ? "default" : "outline"} disabled={categorySaving || game.category === "board_game"} onClick={() => handleCategoryCorrection("board_game")}>Lautapeli</Button>
+                    <Button variant={game.category === "rpg" ? "default" : "outline"} disabled={categorySaving || game.category === "rpg"} onClick={() => handleCategoryCorrection("rpg")}>Roolipeli</Button>
+                  </div>
+                  {categorySaving && <p className="text-sm text-muted-foreground">Tallennetaan…</p>}
+                </DialogContent>
+              </Dialog>
               <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" size="sm" className="text-destructive border-destructive hover:bg-destructive/10">
@@ -384,24 +419,6 @@ export default function GameDetailPage() {
                         onChange={(e) => setEditName(e.target.value)}
                         className="mt-1"
                       />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="category" className="text-sm text-muted-foreground">
-                        {t("game.category")}
-                      </Label>
-                      <Select value={editCategory} onValueChange={(v) => setEditCategory(v as GameCategory)}>
-                        <SelectTrigger className="mt-1">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {CATEGORIES.map((cat) => (
-                            <SelectItem key={cat.value} value={cat.value}>
-                              {cat.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
                     </div>
 
                     <div>
@@ -528,6 +545,15 @@ export default function GameDetailPage() {
                     )}
                   </div>
 
+                  {game.category === "rpg" && rpgCatalogs.length > 0 && (
+                    <div className="pt-4 border-t border-border/50">
+                      <h3 className="font-cinzel text-lg font-semibold mb-2">Roolipelijärjestelmät</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {rpgCatalogs.map((catalog) => <Badge key={catalog.id} variant="outline">{catalog.name}</Badge>)}
+                      </div>
+                    </div>
+                  )}
+
                   {game.description && (
                     <div className="pt-4 border-t border-border/50">
                       <h3 className="font-cinzel text-lg font-semibold mb-2">{t("game.description")}</h3>
@@ -537,7 +563,7 @@ export default function GameDetailPage() {
                     </div>
                   )}
 
-                  {game.bgg_id && (
+                  {game.bgg_id && game.category === "board_game" && (
                     <div className="pt-4">
                       <a
                         href={`https://boardgamegeek.com/boardgame/${game.bgg_id}`}
@@ -551,6 +577,11 @@ export default function GameDetailPage() {
                   )}
 
                   {game.category === "board_game" && <GameExpansions gameId={gameId} />}
+                  {game.category === "rpg" && (
+                    <p className="pt-4 text-sm text-muted-foreground border-t border-border/50">
+                      Roolipelien järjestelmä- ja lähdetiedot näkyvät tässä silloin, kun tietue on yhdistetty RPG-luetteloon.
+                    </p>
+                  )}
                 </>
               )}
             </div>
