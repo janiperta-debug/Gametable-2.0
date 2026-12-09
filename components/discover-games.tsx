@@ -11,6 +11,7 @@ import {
   archiveField,
 } from "@/components/archive-frame"
 import { cn } from "@/lib/utils"
+import { ArchiveDivider } from "@/components/archive-divider"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Search, ExternalLink, Heart, Plus, Loader2, Star, Users, Clock, Dices, Swords, BookOpen } from "lucide-react"
@@ -709,138 +710,110 @@ export function DiscoverGames() {
             <div className="text-center py-12 text-muted-foreground font-body">
               {searchQuery ? t("collection.noResults") : t("discover.searchToStart")}
             </div>
-) : selectedCategory === "board_game" ? (
-  // Board games: group results so each base game is a HOST with its
-  // expansions nested underneath (expansions never stand alone).
-  <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-    {groupBoardResults(searchResults as BGGSearchResult[]).map((host) => (
-      <ArchiveCard key={host.base.id} scrim={false} corners={false} centerOrnaments={false} className="overflow-hidden">
-        {/* Base game (host) */}
-        <button
-          type="button"
-          onClick={() => handleSelectGame(host.base.id)}
-          className="w-full text-left cursor-pointer group"
-        >
-          <div className="flex">
-            <div className="w-24 h-24 flex-shrink-0 bg-surface/30 flex items-center justify-center border-r border-accent-gold/10 overflow-hidden">
-              {loadingDetails === host.base.id ? (
-                <Loader2 className="h-8 w-8 animate-spin text-accent-gold" />
-              ) : host.base.thumbnail ? (
-                <img src={host.base.thumbnail} alt={host.base.name} className="w-full h-full object-cover" />
-              ) : (
-                <Dices className="h-10 w-10 text-accent-gold/40 group-hover:text-accent-gold/60 transition-colors" />
-              )}
-            </div>
-            <div className="flex-1 p-4 flex items-center justify-between min-w-0">
-              <div className="flex-1 min-w-0">
-                <h4 className="font-heading font-medium text-lg truncate">{host.base.name}</h4>
-                <div className="flex flex-wrap items-center gap-2 mt-1">
-                  {host.base.yearPublished && (
-                    <Badge variant="outline" className="text-xs border-accent-gold/30 text-accent-gold">
-                      {host.base.yearPublished}
-                    </Badge>
-                  )}
+ ) : (
+  <ArchiveFrame className="w-full">
+    <div className="min-w-0 px-3 sm:px-4">
+      {selectedCategory === "board_game" ? (
+        groupBoardResults(searchResults as BGGSearchResult[]).map((host, index, hosts) => (
+          <div key={host.base.id}>
+            <button
+              type="button"
+              onClick={() => handleSelectGame(host.base.id)}
+              className="group flex w-full min-w-0 items-center gap-3 px-1 py-3 text-left transition-colors hover:bg-accent-gold/5 sm:gap-4 sm:px-2"
+            >
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-accent-gold/20 bg-surface/30 sm:h-[4.5rem] sm:w-[4.5rem]">
+                {loadingDetails === host.base.id ? (
+                  <Loader2 className="h-6 w-6 animate-spin text-accent-gold" />
+                ) : host.base.thumbnail ? (
+                  <img src={host.base.thumbnail} alt={host.base.name} className="h-full w-full object-cover" />
+                ) : (
+                  <Dices className="h-8 w-8 text-accent-gold/45" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h4 className="font-heading text-base font-medium text-foreground sm:text-lg">{host.base.name}</h4>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  {host.base.yearPublished && <span>{host.base.yearPublished}</span>}
                   {host.expansions.length > 0 && (
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground font-body">
+                    <span className="inline-flex items-center gap-1">
                       <Plus className="h-3 w-3" />
                       {t("game.expansionsOwnedShort", { count: host.expansions.length })}
                     </span>
                   )}
                 </div>
               </div>
-              <Plus className="h-5 w-5 text-accent-gold ml-4 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-            </div>
-          </div>
-        </button>
-
-        {/* Nested expansions */}
-        {host.expansions.length > 0 && (
-          <ul className="border-t border-accent-gold/15 bg-surface/20">
-            {host.expansions.map((exp) => (
-              <li key={exp.id}>
-                <button
-                  type="button"
-                  onClick={() => handleSelectGame(exp.id)}
-                  className="w-full flex items-center gap-3 py-2 pl-4 pr-3 hover:bg-accent-gold/10 transition-colors text-left border-l-2 border-accent-gold/20 cursor-pointer group"
-                >
-                  <div className="w-10 h-10 flex-shrink-0 bg-surface/40 rounded overflow-hidden flex items-center justify-center">
-                    {loadingDetails === exp.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-accent-gold" />
-                    ) : exp.thumbnail ? (
-                      <img src={exp.thumbnail} alt={exp.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <Dices className="h-5 w-5 text-accent-gold/40" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <span className="font-body text-sm text-foreground/90 line-clamp-1">{exp.name}</span>
-                    {exp.yearPublished && (
-                      <span className="ml-1 text-xs text-muted-foreground">{exp.yearPublished}</span>
-                    )}
-                  </div>
-                  <Plus className="h-4 w-4 text-accent-gold flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </ArchiveCard>
-    ))}
-  </div>
-) : (
-  <div className={`grid gap-4 ${selectedCategory === "trading_card" ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"}`}>
-    {searchResults.map((game) => (
-      selectedCategory === "trading_card" ? (
-        // TCG Card display with image
-        <ArchiveCard key={getSearchResultId(game)} scrim={false} corners={false} centerOrnaments={false} className="overflow-hidden cursor-pointer group" onClick={() => handleSelectGame(getSearchResultId(game))}>
-          <div className="relative aspect-[2.5/3.5] bg-surface/50">
-            <SearchResultImage
-              src={(game as TCGSearchResult).imageUrl || (game as TCGSearchResult).thumbnailUrl}
-              logoSrc={TCG_LOGOS[(game as TCGSearchResult).game]}
-              fallback={CATEGORY_FALLBACK_IMAGES.trading_card}
-              alt={game.name}
-              className="h-full w-full"
-              fit="contain"
-            />
-            {loadingDetails === game.id && (
-              <div className="absolute inset-0 bg-background/80 flex items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-accent-gold" />
+              <Plus className="h-5 w-5 shrink-0 text-accent-gold opacity-70 transition-opacity group-hover:opacity-100" />
+            </button>
+            {host.expansions.length > 0 && (
+              <div className="mb-2 ml-7 border-l border-accent-gold/25 pl-3 sm:ml-10">
+                {host.expansions.map((exp) => (
+                  <button
+                    key={exp.id}
+                    type="button"
+                    onClick={() => handleSelectGame(exp.id)}
+                    className="group flex w-full min-w-0 items-center gap-3 py-2 text-left transition-colors hover:bg-accent-gold/5"
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-accent-gold/15 bg-surface/30">
+                      {loadingDetails === exp.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-accent-gold" />
+                      ) : exp.thumbnail ? (
+                        <img src={exp.thumbnail} alt={exp.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <Dices className="h-5 w-5 text-accent-gold/40" />
+                      )}
+                    </div>
+                    <span className="min-w-0 flex-1 truncate font-body text-sm text-foreground/90">{exp.name}</span>
+                    {exp.yearPublished && <span className="shrink-0 text-xs text-muted-foreground">{exp.yearPublished}</span>}
+                    <Plus className="h-4 w-4 shrink-0 text-accent-gold opacity-0 transition-opacity group-hover:opacity-100" />
+                  </button>
+                ))}
               </div>
             )}
-            <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-            <Plus className="absolute bottom-2 right-2 h-6 w-6 text-accent-gold opacity-0 group-hover:opacity-100 transition-opacity" />
+            {index < hosts.length - 1 && <ArchiveDivider className="my-0" />}
           </div>
-          <div className="p-2">
-            <h4 className="font-body font-medium text-sm truncate">{game.name}</h4>
-            <div className="flex flex-wrap gap-1 mt-1">
-              <Badge variant="outline" className="text-[10px] border-accent-gold/50 text-accent-gold px-1 py-0">
-                {TCG_GAME_LABELS[(game as TCGSearchResult).game]}
-              </Badge>
-              {(game as TCGSearchResult).set && (
-                <Badge variant="outline" className="text-[10px] border-accent-gold/30 text-accent-gold px-1 py-0">
-                  {(game as TCGSearchResult).set}
-                </Badge>
-              )}
-              {(game as TCGSearchResult).rarity && (
-                <Badge variant="outline" className="text-[10px] border-accent-gold/30 text-accent-gold px-1 py-0">
-                  {(game as TCGSearchResult).rarity}
-                </Badge>
-              )}
-            </div>
-            {(game as TCGSearchResult).price && (
-              <p className="text-xs text-green-500 mt-1 font-body">${(game as TCGSearchResult).price?.toFixed(2)}</p>
-            )}
-          </div>
-        </ArchiveCard>
-      ) : (
-        // Board game, RPG, Miniature display - with thumbnail or placeholder icon
-        <ArchiveCard key={getSearchResultId(game)} scrim={false} corners={false} centerOrnaments={false} className="overflow-hidden cursor-pointer group" onClick={() => handleSelectGame(getSearchResultId(game))}>
-          <div className="p-0">
-            <div className="flex">
-              {/* Thumbnail or category icon placeholder */}
-              <div className="w-24 h-24 flex-shrink-0 bg-surface/30 flex items-center justify-center border-r border-accent-gold/10 overflow-hidden">
+        ))
+      ) : searchResults.map((game, index) => (
+        <div key={getSearchResultId(game)}>
+          {selectedCategory === "trading_card" ? (
+            <button
+              type="button"
+              onClick={() => handleSelectGame(getSearchResultId(game))}
+              className="group flex w-full min-w-0 items-center gap-3 px-1 py-3 text-left transition-colors hover:bg-accent-gold/5 sm:gap-4 sm:px-2"
+            >
+              <div className="flex h-20 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-accent-gold/20 bg-surface/30 sm:h-24 sm:w-16">
                 {loadingDetails === getSearchResultId(game) ? (
-                  <Loader2 className="h-8 w-8 animate-spin text-accent-gold" />
+                  <Loader2 className="h-6 w-6 animate-spin text-accent-gold" />
+                ) : (
+                  <SearchResultImage
+                    src={(game as TCGSearchResult).imageUrl || (game as TCGSearchResult).thumbnailUrl}
+                    logoSrc={TCG_LOGOS[(game as TCGSearchResult).game]}
+                    fallback={CATEGORY_FALLBACK_IMAGES.trading_card}
+                    alt={game.name}
+                    className="h-full w-full"
+                    fit="contain"
+                  />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h4 className="font-heading text-base font-medium text-foreground sm:text-lg">{game.name}</h4>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span>{TCG_GAME_LABELS[(game as TCGSearchResult).game]}</span>
+                  {(game as TCGSearchResult).set && <span>{(game as TCGSearchResult).set}</span>}
+                  {(game as TCGSearchResult).rarity && <span>{(game as TCGSearchResult).rarity}</span>}
+                  {(game as TCGSearchResult).price != null && <span className="text-green-500">${(game as TCGSearchResult).price?.toFixed(2)}</span>}
+                </div>
+              </div>
+              <Plus className="h-5 w-5 shrink-0 text-accent-gold opacity-70 transition-opacity group-hover:opacity-100" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleSelectGame(getSearchResultId(game))}
+              className="group flex w-full min-w-0 items-center gap-3 px-1 py-3 text-left transition-colors hover:bg-accent-gold/5 sm:gap-4 sm:px-2"
+            >
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-accent-gold/20 bg-surface/30 sm:h-[4.5rem] sm:w-[4.5rem]">
+                {loadingDetails === getSearchResultId(game) ? (
+                  <Loader2 className="h-6 w-6 animate-spin text-accent-gold" />
                 ) : selectedCategory === "miniature" ? (
                   <SearchResultImage
                     src={(game as MiniatureSearchResult).imageUrl || (game as MiniatureSearchResult).imageSourceUrl
@@ -855,58 +828,52 @@ export function DiscoverGames() {
                   <img
                     src={(game as BGGSearchResult).thumbnail}
                     alt={game.name}
-                    className="w-full h-full object-cover"
+                    className="h-full w-full object-cover"
                     onError={(event) => handleFallbackImage(event, CATEGORY_FALLBACK_IMAGES[selectedCategory])}
                   />
                 ) : (
-                  <img
-                    src={CATEGORY_FALLBACK_IMAGES[selectedCategory]}
-                    alt=""
-                    aria-hidden="true"
-                    className="w-full h-full object-cover"
-                  />
+                  <img src={CATEGORY_FALLBACK_IMAGES[selectedCategory]} alt="" aria-hidden="true" className="h-full w-full object-cover" />
                 )}
               </div>
-              {/* Content */}
-              <div className="flex-1 p-4 flex items-center justify-between min-w-0">
-                <div className="flex-1 min-w-0">
-                  <h4 className="font-heading font-medium text-lg truncate">{game.name}</h4>
-                  <div className="flex flex-wrap gap-1 mt-1">
-                    {selectedCategory === "miniature" && (
-                      <>
-                        <Badge variant="outline" className="text-xs border-accent-gold/60 text-accent-gold">
-                          {(game as MiniatureSearchResult).systemName}
-                          {(game as MiniatureSearchResult).edition ? ` · ${(game as MiniatureSearchResult).edition}` : ""}
+              <div className="min-w-0 flex-1">
+                <h4 className="font-heading text-base font-medium text-foreground sm:text-lg">{game.name}</h4>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {selectedCategory === "miniature" && (
+                    <>
+                      <Badge variant="outline" className="text-[10px] border-accent-gold/60 text-accent-gold">
+                        {(game as MiniatureSearchResult).systemName}
+                        {(game as MiniatureSearchResult).edition ? ` · ${(game as MiniatureSearchResult).edition}` : ""}
+                      </Badge>
+                      {(game as MiniatureSearchResult).unitType && (
+                        <Badge variant="outline" className="text-[10px] border-accent-gold/30 text-muted-foreground">
+                          {(game as MiniatureSearchResult).unitType}
                         </Badge>
-                        {(game as MiniatureSearchResult).unitType && (
-                          <Badge variant="outline" className="text-xs border-accent-gold/30 text-muted-foreground">
-                            {(game as MiniatureSearchResult).unitType}
-                          </Badge>
-                        )}
-                      </>
-                    )}
-                    {(game as BGGSearchResult).yearPublished && (
-                      <Badge variant="outline" className="text-xs border-accent-gold/30 text-accent-gold">
-                        {(game as BGGSearchResult).yearPublished}
-                      </Badge>
-                    )}
-                    {(game as MiniatureSearchResult).factionName && (
-                      <Badge variant="outline" className="text-xs border-accent-gold/30 text-accent-gold">
-                        {(game as MiniatureSearchResult).systemCode === "blood_bowl"
-                          ? `Joukkue: ${(game as MiniatureSearchResult).factionName}`
-                          : (game as MiniatureSearchResult).factionName}
-                      </Badge>
-                    )}
-                  </div>
+                      )}
+                      {(game as MiniatureSearchResult).factionName && (
+                        <Badge variant="outline" className="text-[10px] border-accent-gold/30 text-accent-gold">
+                          {(game as MiniatureSearchResult).systemCode === "blood_bowl"
+                            ? `Joukkue: ${(game as MiniatureSearchResult).factionName}`
+                            : (game as MiniatureSearchResult).factionName}
+                        </Badge>
+                      )}
+                    </>
+                  )}
+                  {(game as BGGSearchResult).yearPublished && (
+                    <Badge variant="outline" className="text-[10px] border-accent-gold/30 text-accent-gold">
+                      {(game as BGGSearchResult).yearPublished}
+                    </Badge>
+                  )}
                 </div>
-                <Plus className="h-5 w-5 text-accent-gold ml-4 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
               </div>
-            </div>
-          </div>
-        </ArchiveCard>
-      )
-    ))}
-  </div>
+              <Plus className="h-5 w-5 shrink-0 text-accent-gold opacity-70 transition-opacity group-hover:opacity-100" />
+            </button>
+          )}
+          {index < searchResults.length - 1 && <ArchiveDivider className="my-0" />}
+        </div>
+      ))}
+    </div>
+  </ArchiveFrame>
+)
 )}
         </div>
       )}
