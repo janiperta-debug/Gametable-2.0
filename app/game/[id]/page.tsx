@@ -8,13 +8,6 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -289,7 +282,7 @@ export default function GameDetailPage() {
                 <Edit className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">{t("game.edit")}</span>
               </Button>
-              <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+              {(game.category === "board_game" || game.category === "rpg") && <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" size="sm" className="text-muted-foreground">Korjaa kategoria</Button>
                 </DialogTrigger>
@@ -306,7 +299,7 @@ export default function GameDetailPage() {
                   </div>
                   {categorySaving && <p className="text-sm text-muted-foreground">Tallennetaan…</p>}
                 </DialogContent>
-              </Dialog>
+              </Dialog>}
               <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" size="sm" className="text-destructive border-destructive hover:bg-destructive/10">
@@ -514,13 +507,13 @@ export default function GameDetailPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
-                    {game.bgg_rating && (
+                    {game.category === "board_game" && game.bgg_rating && (
                       <div className="flex items-center gap-1">
                         <Star className="h-5 w-5 fill-accent-gold text-accent-gold" />
                         <span className="font-medium">{(game.bgg_rating as number).toFixed(1)}</span>
                       </div>
                     )}
-                    {(game.min_players || game.max_players) && (
+                    {game.category === "board_game" && (game.min_players || game.max_players) && (
                       <div className="flex items-center gap-1">
                         <Users className="h-5 w-5" />
                         <span>
@@ -530,7 +523,7 @@ export default function GameDetailPage() {
                         </span>
                       </div>
                     )}
-                    {(game.min_playtime || game.max_playtime) && (
+                    {game.category === "board_game" && (game.min_playtime || game.max_playtime) && (
                       <div className="flex items-center gap-1">
                         <Clock className="h-5 w-5" />
                         <span>
@@ -544,6 +537,10 @@ export default function GameDetailPage() {
                       <span>{t("game.published")} {game.year as number}</span>
                     )}
                   </div>
+
+                  {game.category === "rpg" && game.game_system && (
+                    <div className="pt-2 text-sm text-muted-foreground">Järjestelmä: <span className="text-foreground">{game.game_system as string}</span></div>
+                  )}
 
                   {game.category === "rpg" && rpgCatalogs.length > 0 && (
                     <div className="pt-4 border-t border-border/50">
