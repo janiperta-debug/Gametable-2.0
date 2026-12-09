@@ -295,76 +295,122 @@ export default function GameDetailPage() {
             </Button>
           </Link>
 
-          {canEdit && (
-            <>
-              {((game.category === "board_game" || game.category === "rpg") || ((game.category === "trading_card" || game.category === "miniature") && !!game.bgg_id)) && <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="text-muted-foreground">Korjaa kategoria</Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Korjaa pelin kategoria</DialogTitle>
-                    <DialogDescription>
-                      Muutos päivittää yhteisen peliluettelon tietueen kaikille käyttäjille. Lautapelin ja roolipelin välillä voi vaihtaa kumpaankin suuntaan. BGG:stä tuodun virheellisesti kortti- tai miniatyyrikategoriaan luokitellun pelin voi palauttaa lautapeliksi. Oikeiden kortti- ja miniatyyritietueiden omat kokoelmat eivät muutu.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="flex flex-col gap-2">
-                    <Button variant={game.category === "board_game" ? "default" : "outline"} disabled={categorySaving || game.category === "board_game"} onClick={() => handleCategoryCorrection("board_game")}>Lautapeli</Button>
-                    {(game.category === "board_game" || game.category === "rpg") && (
-                      <Button variant={game.category === "rpg" ? "default" : "outline"} disabled={categorySaving || game.category === "rpg"} onClick={() => handleCategoryCorrection("rpg")}>Roolipeli</Button>
-                    )}
-                  </div>
-                  {categorySaving && <p className="text-sm text-muted-foreground">Tallennetaan…</p>}
-                </DialogContent>
-              </Dialog>}
-              <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="text-destructive border-destructive hover:bg-destructive/10">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>{t("game.deleteTitle")}</DialogTitle>
-                    <DialogDescription>
-                      {t("game.deleteDescription")}
-                    </DialogDescription>
-                  </DialogHeader>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
-                      {t("common.cancel")}
+                <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" size="sm" className="text-destructive border-destructive hover:bg-destructive/10">
+                      <Trash2 className="h-4 w-4" />
                     </Button>
-                    <Button
-                      variant="destructive"
-                      onClick={handleDelete}
-                      disabled={deleting}
-                    >
-                      {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : t("common.delete")}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </>
-          )}
-
-          {canEdit && (
-            <Dialog open={basicInfoDialogOpen} onOpenChange={setBasicInfoDialogOpen}>
-              <DialogTrigger asChild><Button variant="outline" size="sm">Muokkaa perustietoja</Button></DialogTrigger>
-              <DialogContent className="max-h-[85vh] overflow-y-auto">
-                <DialogHeader><DialogTitle>Muokkaa perustietoja</DialogTitle><DialogDescription>Muutokset tallennetaan vain omaan kokoelmaasi. Yhteisen peliluettelon tiedot eivät muutu.</DialogDescription></DialogHeader>
-                <div className="space-y-4">
-                  <div><Label htmlFor="name">Nimi</Label><Input id="name" value={editName} onChange={(e) => setEditName(e.target.value)} /></div>
-                  <div><Label htmlFor="year">Julkaisuvuosi</Label><Input id="year" type="number" value={editYear} onChange={(e) => setEditYear(e.target.value)} /></div>
-                  <div className="grid grid-cols-2 gap-3"><div><Label htmlFor="minPlayers">Pelaajia vähintään</Label><Input id="minPlayers" type="number" value={editMinPlayers} onChange={(e) => setEditMinPlayers(e.target.value)} /></div><div><Label htmlFor="maxPlayers">Pelaajia enintään</Label><Input id="maxPlayers" type="number" value={editMaxPlayers} onChange={(e) => setEditMaxPlayers(e.target.value)} /></div></div>
-                  <div className="grid grid-cols-2 gap-3"><div><Label htmlFor="minPlaytime">Kesto vähintään (min)</Label><Input id="minPlaytime" type="number" value={editMinPlaytime} onChange={(e) => setEditMinPlaytime(e.target.value)} /></div><div><Label htmlFor="maxPlaytime">Kesto enintään (min)</Label><Input id="maxPlaytime" type="number" value={editMaxPlaytime} onChange={(e) => setEditMaxPlaytime(e.target.value)} /></div></div>
-                  <div><Label htmlFor="description">Kuvaus</Label><Textarea id="description" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} className="min-h-[120px]" /></div>
-                  {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
-                </div>
-                <DialogFooter><Button variant="outline" onClick={handleCancel} disabled={saving}>Peruuta</Button><Button onClick={handleSave} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna omat perustiedot"}</Button></DialogFooter>
-              </DialogContent>
-            </Dialog>
-          )}
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{t("game.deleteTitle")}</DialogTitle>
+                      <DialogDescription>
+                        {t("game.deleteDescription")}
+                      </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+                        {t("common.cancel")}
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        onClick={handleDelete}
+                        disabled={deleting}
+                      >
+                        {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : t("common.delete")}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
         </div>
+
+
+        {canEdit && (
+          <ArchiveCard>
+            <div className="p-5 space-y-3">
+              <div>
+                <h2 className="font-cinzel text-xl font-semibold">Muokkaa pelin tietoja</h2>
+                <p className="text-sm text-muted-foreground mt-1">Perustietojen muutokset tallentuvat vain omaan kokoelmaasi. Kategorian korjaus päivittää yhteistä peliluetteloa ja vaikuttaa kaikkiin käyttäjiin.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {((game.category === "board_game" || game.category === "rpg") || ((game.category === "trading_card" || game.category === "miniature") && !!game.bgg_id)) && <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" size="sm" className="text-muted-foreground">Korjaa kategoria</Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Korjaa pelin kategoria</DialogTitle>
+                      <DialogDescription>
+                        Muutos päivittää yhteisen peliluettelon tietueen kaikille käyttäjille. Lautapelin ja roolipelin välillä voi vaihtaa kumpaankin suuntaan. BGG:stä tuodun virheellisesti kortti- tai miniatyyrikategoriaan luokitellun pelin voi palauttaa lautapeliksi. Oikeiden kortti- ja miniatyyritietueiden omat kokoelmat eivät muutu.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="flex flex-col gap-2">
+                      <Button variant={game.category === "board_game" ? "default" : "outline"} disabled={categorySaving || game.category === "board_game"} onClick={() => handleCategoryCorrection("board_game")}>Lautapeli</Button>
+                      {(game.category === "board_game" || game.category === "rpg") && (
+                        <Button variant={game.category === "rpg" ? "default" : "outline"} disabled={categorySaving || game.category === "rpg"} onClick={() => handleCategoryCorrection("rpg")}>Roolipeli</Button>
+                      )}
+                    </div>
+                    {categorySaving && <p className="text-sm text-muted-foreground">Tallennetaan…</p>}
+                  </DialogContent>
+                </Dialog>}
+
+                {canEdit && (
+                  <Dialog open={basicInfoDialogOpen} onOpenChange={setBasicInfoDialogOpen}>
+                    <DialogTrigger asChild><Button variant="outline" size="sm">Muokkaa perustietoja</Button></DialogTrigger>
+                    <DialogContent className="max-h-[85vh] overflow-y-auto">
+                      <DialogHeader><DialogTitle>Muokkaa perustietoja</DialogTitle><DialogDescription>Muutokset tallennetaan vain omaan kokoelmaasi. Yhteisen peliluettelon tiedot eivät muutu.</DialogDescription></DialogHeader>
+                      <div className="space-y-4">
+                        <div><Label htmlFor="name">Nimi</Label><Input id="name" value={editName} onChange={(e) => setEditName(e.target.value)} /></div>
+                        <div><Label htmlFor="year">Julkaisuvuosi</Label><Input id="year" type="number" value={editYear} onChange={(e) => setEditYear(e.target.value)} /></div>
+                        <div className="grid grid-cols-2 gap-3"><div><Label htmlFor="minPlayers">Pelaajia vähintään</Label><Input id="minPlayers" type="number" value={editMinPlayers} onChange={(e) => setEditMinPlayers(e.target.value)} /></div><div><Label htmlFor="maxPlayers">Pelaajia enintään</Label><Input id="maxPlayers" type="number" value={editMaxPlayers} onChange={(e) => setEditMaxPlayers(e.target.value)} /></div></div>
+                        <div className="grid grid-cols-2 gap-3"><div><Label htmlFor="minPlaytime">Kesto vähintään (min)</Label><Input id="minPlaytime" type="number" value={editMinPlaytime} onChange={(e) => setEditMinPlaytime(e.target.value)} /></div><div><Label htmlFor="maxPlaytime">Kesto enintään (min)</Label><Input id="maxPlaytime" type="number" value={editMaxPlaytime} onChange={(e) => setEditMaxPlaytime(e.target.value)} /></div></div>
+                        <div><Label htmlFor="description">Kuvaus</Label><Textarea id="description" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} className="min-h-[120px]" /></div>
+                        {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
+                      </div>
+                      <DialogFooter><Button variant="outline" onClick={handleCancel} disabled={saving}>Peruuta</Button><Button onClick={handleSave} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna omat perustiedot"}</Button></DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                )}
+              </div>
+            </div>
+          </ArchiveCard>
+        )}
+
+        {canEdit && (
+          <ArchiveCard>
+            <div className="p-6 space-y-4">
+              <div>
+                <h2 className="font-cinzel text-xl font-semibold">Omat kokoelmatiedot</h2>
+                <p className="text-sm text-muted-foreground mt-1">Nämä tiedot näkyvät vain omassa kokoelmassasi.</p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="personal-condition">Pelin kunto</Label>
+                  <select id="personal-condition" value={personalCondition} onChange={(e) => setPersonalCondition(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+                    <option value="">Ei määritelty</option>
+                    <option value="mint">Uudenveroinen</option>
+                    <option value="like_new">Lähes uudenveroinen</option>
+                    <option value="good">Hyvä</option>
+                    <option value="fair">Tyydyttävä</option>
+                    <option value="poor">Heikko</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="personal-rating">Oma arvosana (1–10)</Label>
+                  <Input id="personal-rating" type="number" min="1" max="10" step="1" value={personalRating} onChange={(e) => setPersonalRating(e.target.value)} placeholder="Ei arvioitu" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="personal-notes">Muistiinpanot</Label>
+                <Textarea id="personal-notes" value={personalNotes} onChange={(e) => setPersonalNotes(e.target.value)} placeholder="Esimerkiksi puuttuvat osat, säilytys tai omat huomiot…" className="min-h-[100px]" />
+              </div>
+              {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
+              <div className="flex justify-end">
+                <Button onClick={handleSavePersonalDetails} disabled={saving}>{saving ? 'Tallennetaan…' : 'Tallenna omat kokoelmatiedot'}</Button>
+              </div>
+            </div>
+          </ArchiveCard>
+        )}
 
         {/* Game Content */}
         <ArchiveCard>
@@ -594,41 +640,7 @@ export default function GameDetailPage() {
           </div>
         </ArchiveCard>
 
-        {canEdit && (
-          <ArchiveCard>
-            <div className="p-6 space-y-4">
-              <div>
-                <h2 className="font-cinzel text-xl font-semibold">Omat kokoelmatiedot</h2>
-                <p className="text-sm text-muted-foreground mt-1">Nämä tiedot näkyvät vain omassa kokoelmassasi.</p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="personal-condition">Pelin kunto</Label>
-                  <select id="personal-condition" value={personalCondition} onChange={(e) => setPersonalCondition(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
-                    <option value="">Ei määritelty</option>
-                    <option value="mint">Uudenveroinen</option>
-                    <option value="like_new">Lähes uudenveroinen</option>
-                    <option value="good">Hyvä</option>
-                    <option value="fair">Tyydyttävä</option>
-                    <option value="poor">Heikko</option>
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="personal-rating">Oma arvosana (1–10)</Label>
-                  <Input id="personal-rating" type="number" min="1" max="10" step="1" value={personalRating} onChange={(e) => setPersonalRating(e.target.value)} placeholder="Ei arvioitu" />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="personal-notes">Muistiinpanot</Label>
-                <Textarea id="personal-notes" value={personalNotes} onChange={(e) => setPersonalNotes(e.target.value)} placeholder="Esimerkiksi puuttuvat osat, säilytys tai omat huomiot…" className="min-h-[100px]" />
-              </div>
-              {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
-              <div className="flex justify-end">
-                <Button onClick={handleSavePersonalDetails} disabled={saving}>{saving ? 'Tallennetaan…' : 'Tallenna omat kokoelmatiedot'}</Button>
-              </div>
-            </div>
-          </ArchiveCard>
-        )}
+
       </div>
     </div>
   )
