@@ -52,6 +52,12 @@ export function MiniatureCollectionView({ cards }: { cards: CollectionCardItem[]
   const [selectedSystem, setSelectedSystem] = useState<string | null>(null)
   const [query, setQuery] = useState("")
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const system = params.get("miniatureSystem")
+    if (system) setSelectedSystem(system)
+  }, [])
+
   const miniatureItems = useMemo(
     () => cards.filter((item): item is MiniatureItem => item.card.kind === "miniature" && item.entry.domain === "miniature" && item.entry.status === "owned"),
     [cards],
