@@ -191,11 +191,20 @@ export default function GameDetailPage() {
   const handleDelete = async () => {
     if (!userGame) return
     setDeleting(true)
-    const result = await removeGameFromCollection(userGame.id as string)
-    if (result.success) {
-      router.push("/collection")
+    setEditError(null)
+    try {
+      const result = await removeGameFromCollection(userGame.id as string)
+      if (result.success) {
+        router.push("/collection")
+        return
+      }
+      setEditError(result.error || "Pelin poistaminen kokoelmasta epäonnistui.")
+    } catch (error) {
+      console.error("Unexpected error removing game from collection:", error)
+      setEditError("Pelin poistaminen epäonnistui odottamattoman virheen vuoksi.")
+    } finally {
+      setDeleting(false)
     }
-    setDeleting(false)
   }
 
   const handleCancel = () => {
