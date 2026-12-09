@@ -167,7 +167,6 @@ export default function TCGCardDetailPage() {
         <button type="button" onClick={() => router.back()} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Takaisin kokoelmaan
         </button>
-        <div className="flex items-center gap-2">{editing ? <><ArchiveButton onClick={saveDetails} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton><ArchiveButton onClick={() => { cancelEdit(); setEditing(false) }} disabled={saving}>Peruuta</ArchiveButton></> : <ArchiveButton onClick={() => setEditing(true)}>Muokkaa perustietoja</ArchiveButton>}</div>
       </div>
       <ArchiveCard className="mb-5">
         <div className="p-5 space-y-4">
@@ -199,6 +198,7 @@ export default function TCGCardDetailPage() {
                 {card.rarity && <div><dt className="text-muted-foreground">Harvinaisuus</dt><dd className="mt-1 font-medium text-foreground">{card.rarity}</dd></div>}
                 {card.external_id && <div><dt className="text-muted-foreground">Korttitunniste</dt><dd className="mt-1 break-all font-medium text-foreground">{card.external_id}</dd></div>}
               </dl>
+              <div className="flex flex-wrap justify-end gap-2">{editing ? <><ArchiveButton onClick={saveDetails} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna perustiedot"}</ArchiveButton><ArchiveButton onClick={() => { cancelEdit(); setEditing(false) }} disabled={saving}>Peruuta</ArchiveButton></> : <ArchiveButton onClick={() => setEditing(true)}>Muokkaa perustietoja</ArchiveButton>}</div>
               {editing && <div className="space-y-2"><label htmlFor="card-personal-image" className="block text-sm font-medium text-foreground">Oma kuvan URL</label><input id="card-personal-image" type="url" value={customImageUrl} onChange={(event) => setCustomImageUrl(event.target.value)} placeholder="https://…" className={`h-11 w-full rounded-md px-3 text-sm text-foreground ${archiveField}`} /></div>}
               <ArchiveFrame weight="thin" corners={false} centerOrnaments={false}>
                 <div className="flex items-center justify-between gap-3 p-3">
