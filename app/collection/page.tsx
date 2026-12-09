@@ -45,6 +45,13 @@ export default function Collection() {
   const [viewMode, setViewMode] = useState<ViewMode>("grid")
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCategory, setSelectedCategory] = useState<CategoryType>("all")
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("category") === "miniatures") {
+      setSelectedCategory("miniatures")
+    }
+  }, [])
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
   const [sortBy, setSortBy] = useState<SortOption>("name-asc")
   const [specificFilters, setSpecificFilters] = useState<CollectionSpecificFilters>(DEFAULT_COLLECTION_SPECIFIC_FILTERS)
