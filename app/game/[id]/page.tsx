@@ -23,6 +23,7 @@ import { getGameById, updateGame, updateUserGame, removeGameFromCollection, recl
 import { GameExpansions } from "@/components/game-expansions"
 import { useTranslations } from "@/lib/i18n"
 import { ArchiveCard } from "@/components/archive-frame"
+import { CollectionEditToolbar } from "@/components/collection-edit-toolbar"
 import { createClient } from "@/lib/supabase/client"
 
 const CATEGORIES: { value: GameCategory; label: string }[] = [
@@ -273,15 +274,6 @@ export default function GameDetailPage() {
 
           {canEdit && !isEditing && (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                className="theme-accent-gold"
-                onClick={() => setIsEditing(true)}
-              >
-                <Edit className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">{t("game.edit")}</span>
-              </Button>
               {((game.category === "board_game" || game.category === "rpg") || ((game.category === "trading_card" || game.category === "miniature") && !!game.bgg_id)) && <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" size="sm" className="text-muted-foreground">Korjaa kategoria</Button>
@@ -332,32 +324,16 @@ export default function GameDetailPage() {
             </>
           )}
 
-          {isEditing && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleCancel}
-                disabled={saving}
-              >
-                <X className="h-4 w-4 sm:mr-1" />
-                <span className="hidden sm:inline">{t("common.cancel")}</span>
-              </Button>
-              <Button
-                size="sm"
-                className="bg-accent-gold hover:bg-accent-gold/90 text-background"
-                onClick={handleSave}
-                disabled={saving}
-              >
-                {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin sm:mr-1" />
-                ) : (
-                  <Save className="h-4 w-4 sm:mr-1" />
-                )}
-                <span className="hidden sm:inline">{t("common.save")}</span>
-              </Button>
-            </>
-          )}
+          {canEdit && <CollectionEditToolbar
+            editing={isEditing}
+            saving={saving}
+            onEdit={() => setIsEditing(true)}
+            onCancel={handleCancel}
+            onSave={handleSave}
+            saveLabel={t("common.save")}
+            editLabel={t("game.edit")}
+            cancelLabel={t("common.cancel")}
+          />}
         </div>
 
         {/* Game Content */}
