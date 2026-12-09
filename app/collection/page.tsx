@@ -44,7 +44,24 @@ export default function Collection() {
 
   const [viewMode, setViewMode] = useState<ViewMode>("grid")
   const [searchQuery, setSearchQuery] = useState("")
-  const [selectedCategory, setSelectedCategory] = useState<CategoryType>("all")
+  const [selectedCategory, setSelectedCategoryState] = useState<CategoryType>("all")
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const category = params.get("category")
+    if (category === "all" || category === "board-games" || category === "rpgs" || category === "miniatures" || category === "trading-cards") {
+      setSelectedCategoryState(category)
+    }
+  }, [])
+
+  const setSelectedCategory = (category: CategoryType) => {
+    setSelectedCategoryState(category)
+    const url = new URL(window.location.href)
+    if (category === "all") url.searchParams.delete("category")
+    else url.searchParams.set("category", category)
+    if (category !== "miniatures") url.searchParams.delete("miniatureSystem")
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`)
+  }
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
   const [sortBy, setSortBy] = useState<SortOption>("name-asc")
   const [specificFilters, setSpecificFilters] = useState<CollectionSpecificFilters>(DEFAULT_COLLECTION_SPECIFIC_FILTERS)
