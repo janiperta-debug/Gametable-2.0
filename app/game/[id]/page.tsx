@@ -178,7 +178,8 @@ export default function GameDetailPage() {
       if (refreshed.game) setGame(refreshed.game)
       if (refreshed.userGame) setUserGame(refreshed.userGame)
       setEditImageFile(null)
-      setEditImagePreview(null)\n      setBasicInfoDialogOpen(false)
+      setEditImagePreview(null)
+      setBasicInfoDialogOpen(false)
     } else {
       if (uploadedPath) {
         await createClient().storage.from("game-covers").remove([uploadedPath])
