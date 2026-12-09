@@ -453,20 +453,21 @@ export async function updateGame(
     return { error: 'You can only edit games in your collection' }
   }
 
-  const allowedUpdates = {
-    ...(updates.name !== undefined ? { name: updates.name } : {}),
-    ...(updates.year !== undefined ? { year: updates.year } : {}),
-    ...(updates.min_players !== undefined ? { min_players: updates.min_players } : {}),
-    ...(updates.max_players !== undefined ? { max_players: updates.max_players } : {}),
-    ...(updates.min_playtime !== undefined ? { min_playtime: updates.min_playtime } : {}),
-    ...(updates.max_playtime !== undefined ? { max_playtime: updates.max_playtime } : {}),
-    ...(updates.description !== undefined ? { description: updates.description } : {}),
+  const personalUpdates = {
+    ...(updates.name !== undefined ? { personal_name: updates.name } : {}),
+    ...(updates.year !== undefined ? { personal_year: updates.year } : {}),
+    ...(updates.min_players !== undefined ? { personal_min_players: updates.min_players } : {}),
+    ...(updates.max_players !== undefined ? { personal_max_players: updates.max_players } : {}),
+    ...(updates.min_playtime !== undefined ? { personal_min_playtime: updates.min_playtime } : {}),
+    ...(updates.max_playtime !== undefined ? { personal_max_playtime: updates.max_playtime } : {}),
+    ...(updates.description !== undefined ? { personal_description: updates.description } : {}),
   }
 
   const { error } = await supabase
-    .from('games')
-    .update(allowedUpdates)
-    .eq('id', gameId)
+    .from('user_games')
+    .update(personalUpdates)
+    .eq('id', userGame.id)
+    .eq('user_id', user.id)
 
   if (error) {
     console.error('Error updating game:', error)

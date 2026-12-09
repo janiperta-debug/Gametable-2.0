@@ -23,7 +23,6 @@ import { getGameById, updateGame, updateUserGame, removeGameFromCollection, recl
 import { GameExpansions } from "@/components/game-expansions"
 import { useTranslations } from "@/lib/i18n"
 import { ArchiveCard } from "@/components/archive-frame"
-import { CollectionEditToolbar } from "@/components/collection-edit-toolbar"
 import { createClient } from "@/lib/supabase/client"
 
 const CATEGORIES: { value: GameCategory; label: string }[] = [
@@ -43,7 +42,7 @@ export default function GameDetailPage() {
   const [userGame, setUserGame] = useState<Record<string, unknown> | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [isEditing, setIsEditing] = useState(false)
+  const isEditing = true
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
   const [categorySaving, setCategorySaving] = useState(false)
@@ -173,7 +172,6 @@ export default function GameDetailPage() {
       if (refreshed.userGame) setUserGame(refreshed.userGame)
       setEditImageFile(null)
       setEditImagePreview(null)
-      setIsEditing(false)
     } else {
       if (uploadedPath) {
         await createClient().storage.from("game-covers").remove([uploadedPath])
@@ -233,7 +231,6 @@ export default function GameDetailPage() {
     setEditImageFile(null)
     setEditImagePreview(null)
     setEditError(null)
-    setIsEditing(false)
   }
 
   if (loading) {
@@ -272,7 +269,7 @@ export default function GameDetailPage() {
             </Button>
           </Link>
 
-          {canEdit && !isEditing && (
+          {canEdit && (
             <>
               {((game.category === "board_game" || game.category === "rpg") || ((game.category === "trading_card" || game.category === "miniature") && !!game.bgg_id)) && <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
                 <DialogTrigger asChild>
@@ -324,16 +321,7 @@ export default function GameDetailPage() {
             </>
           )}
 
-          {canEdit && <CollectionEditToolbar
-            editing={isEditing}
-            saving={saving}
-            onEdit={() => setIsEditing(true)}
-            onCancel={handleCancel}
-            onSave={handleSave}
-            saveLabel={t("common.save")}
-            editLabel={t("game.edit")}
-            cancelLabel={t("common.cancel")}
-          />}
+          {canEdit && <Button onClick={handleSave} disabled={saving} size="sm">{saving ? "Tallennetaan…" : "Tallenna omat tiedot"}</Button>}
         </div>
 
         {/* Game Content */}
