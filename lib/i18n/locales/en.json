@@ -517,7 +517,36 @@
       "unitCount": "{count} units",
       "collectionSummary": "{units} units · {models} models",
       "search": "Search miniatures...",
-      "noResults": "No miniatures match your search."
+      "noResults": "No miniatures match your search.",
+      "models": "models",
+      "paintStatuses": {
+        "unpainted": "Unpainted",
+        "primed": "Primed",
+        "in_progress": "In progress",
+        "painted": "Painted",
+        "based": "Based"
+      }
+    },
+    "miniatureDetail": {
+      "back": "Back to collection",
+      "backToCollection": "Return to collection",
+      "notFound": "Miniature not found",
+      "loadFailed": "Could not load miniature details.",
+      "saveFailed": "Could not save miniature.",
+      "miniature": "Miniature",
+      "name": "Name",
+      "system": "Game",
+      "faction": "Faction",
+      "unitType": "Unit type",
+      "basePoints": "Base points",
+      "modelCount": "Model count",
+      "points": "Total points",
+      "paintStatus": "Paint status",
+      "imageUrl": "Image URL",
+      "notes": "Notes",
+      "warlord": "Mark as Warlord",
+      "saving": "Saving...",
+      "save": "Save changes"
     }
   },
   "events": {
