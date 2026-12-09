@@ -52,6 +52,20 @@ export function MiniatureCollectionView({ cards }: { cards: CollectionCardItem[]
   const [selectedSystem, setSelectedSystem] = useState<string | null>(null)
   const [query, setQuery] = useState("")
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    setSelectedSystem(params.get("miniatureSystem"))
+  }, [])
+
+  const selectSystem = (systemId: string | null) => {
+    setSelectedSystem(systemId)
+    setQuery("")
+    const url = new URL(window.location.href)
+    if (systemId) url.searchParams.set("miniatureSystem", systemId)
+    else url.searchParams.delete("miniatureSystem")
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`)
+  }
+
   const miniatureItems = useMemo(
     () => cards.filter((item): item is MiniatureItem => item.card.kind === "miniature" && item.entry.domain === "miniature" && item.entry.status === "owned"),
     [cards],
@@ -90,7 +104,7 @@ export function MiniatureCollectionView({ cards }: { cards: CollectionCardItem[]
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {systems.map((system) => (
               <ArchiveCard key={system.id} className="h-full transition-transform hover:scale-[1.02]">
-                <button type="button" onClick={() => { setSelectedSystem(system.id); setQuery("") }} className="group flex h-full w-full flex-col p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-gold">
+                <button type="button" onClick={() => selectSystem(system.id)} className="group flex h-full w-full flex-col p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-gold">
                   <SystemLogo name={system.name} src={system.logo} />
                   <div className="mt-3 flex w-full items-center justify-between gap-2">
                     <span className="min-w-0 text-sm font-medium">{system.name}</span>
@@ -110,7 +124,7 @@ export function MiniatureCollectionView({ cards }: { cards: CollectionCardItem[]
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={() => { setSelectedSystem(null); setQuery("") }} className="inline-flex items-center gap-2 text-sm text-accent-gold hover:underline">
+        <button type="button" onClick={() => selectSystem(null)} className="inline-flex items-center gap-2 text-sm text-accent-gold hover:underline">
           <ArrowLeft className="h-4 w-4" /> {t("collection.miniatureView.allSystems")}
         </button>
         <span className="text-sm text-muted-foreground">{t("collection.miniatureView.unitCount", { count: visibleItems.length })}</span>
