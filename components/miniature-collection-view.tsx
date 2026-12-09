@@ -11,6 +11,11 @@ import { useTranslations } from "@/lib/i18n"
 
 type MiniatureItem = Extract<CollectionCardItem, { card: { kind: "miniature" } }>
 
+const PAINT_STATUS_KEYS: Record<string, string> = {
+  unpainted: "unpainted", primed: "primed", in_progress: "in_progress", wip: "in_progress",
+  painted: "painted", battle_ready: "painted", based: "based", parade_ready: "based",
+}
+
 type MiniatureSystemGroup = {
   id: string
   name: string
@@ -48,7 +53,7 @@ export function MiniatureCollectionView({ cards }: { cards: CollectionCardItem[]
   const [query, setQuery] = useState("")
 
   const miniatureItems = useMemo(
-    () => cards.filter((item): item is MiniatureItem => item.card.kind === "miniature" && item.entry.domain === "miniature"),
+    () => cards.filter((item): item is MiniatureItem => item.card.kind === "miniature" && item.entry.domain === "miniature" && item.entry.status === "owned"),
     [cards],
   )
 
@@ -149,7 +154,7 @@ export function MiniatureCollectionView({ cards }: { cards: CollectionCardItem[]
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       {item.card.modelCount != null && <span className="inline-flex items-center gap-1"><Layers className="h-3.5 w-3.5" />{item.card.modelCount} {t("collection.miniatureView.models")}</span>}
                       {item.card.pointsTotal != null && <span>{item.card.pointsTotal} pts</span>}
-                      {item.card.paintStatus && <span className="truncate">{t(`collection.miniatureView.paintStatuses.${item.card.paintStatus}`)}</span>}
+                      {item.card.paintStatus && <span className="truncate">{t(`collection.miniatureView.paintStatuses.${PAINT_STATUS_KEYS[item.card.paintStatus] ?? item.card.paintStatus}`)}</span>}
                     </div>
                   </div>
                 </Link>
