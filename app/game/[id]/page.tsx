@@ -61,6 +61,9 @@ export default function GameDetailPage() {
   const [editImageFile, setEditImageFile] = useState<File | null>(null)
   const [editImagePreview, setEditImagePreview] = useState<string | null>(null)
   const [editError, setEditError] = useState<string | null>(null)
+  const [personalCondition, setPersonalCondition] = useState('')
+  const [personalRating, setPersonalRating] = useState('')
+  const [personalNotes, setPersonalNotes] = useState('')
 
   useEffect(() => {
     if (!editImagePreview?.startsWith("blob:")) return
@@ -74,6 +77,9 @@ export default function GameDetailPage() {
       if (result.game) {
         setGame(result.game)
         setUserGame(result.userGame)
+        setPersonalCondition((result.userGame?.condition as string) || '')
+        setPersonalRating(result.userGame?.personal_rating != null ? String(result.userGame.personal_rating) : '')
+        setPersonalNotes((result.userGame?.notes as string) || '')
         // Initialize edit form
         setEditName(result.game.name || "")
         setRpgCatalogs(result.rpgCatalogs ?? [])
@@ -178,6 +184,24 @@ export default function GameDetailPage() {
         await createClient().storage.from("game-covers").remove([uploadedPath])
       }
       setEditError(result.error || "Pelin tallentaminen epäonnistui.")
+    }
+    setSaving(false)
+  }
+
+  const handleSavePersonalDetails = async () => {
+    if (!userGame?.id) return
+    setSaving(true)
+    setEditError(null)
+    const result = await updateUserGame(userGame.id as string, {
+      condition: personalCondition ? personalCondition as 'mint' | 'like_new' | 'good' | 'fair' | 'poor' : undefined,
+      personal_rating: personalRating ? Number(personalRating) : undefined,
+      notes: personalNotes,
+    })
+    if (result.success) {
+      const refreshed = await getGameById(gameId)
+      if (refreshed.userGame) setUserGame(refreshed.userGame)
+    } else {
+      setEditError(result.error || 'Omien kokoelmatietojen tallentaminen epäonnistui.')
     }
     setSaving(false)
   }
@@ -355,7 +379,7 @@ export default function GameDetailPage() {
                   className="object-cover"
                 />
               </div>
-              {isEditing && (
+              {canEdit && (
                 <div className="mt-3 space-y-2">
                   <Label htmlFor="game-cover" className="text-sm text-muted-foreground">
                     Vaihda pelin kuva
@@ -568,6 +592,42 @@ export default function GameDetailPage() {
             </div>
           </div>
         </ArchiveCard>
+
+        {canEdit && (
+          <ArchiveCard>
+            <div className="p-6 space-y-4">
+              <div>
+                <h2 className="font-cinzel text-xl font-semibold">Omat kokoelmatiedot</h2>
+                <p className="text-sm text-muted-foreground mt-1">Nämä tiedot näkyvät vain omassa kokoelmassasi.</p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="personal-condition">Pelin kunto</Label>
+                  <select id="personal-condition" value={personalCondition} onChange={(e) => setPersonalCondition(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+                    <option value="">Ei määritelty</option>
+                    <option value="mint">Uudenveroinen</option>
+                    <option value="like_new">Lähes uudenveroinen</option>
+                    <option value="good">Hyvä</option>
+                    <option value="fair">Tyydyttävä</option>
+                    <option value="poor">Heikko</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="personal-rating">Oma arvosana (1–10)</Label>
+                  <Input id="personal-rating" type="number" min="1" max="10" step="1" value={personalRating} onChange={(e) => setPersonalRating(e.target.value)} placeholder="Ei arvioitu" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="personal-notes">Muistiinpanot</Label>
+                <Textarea id="personal-notes" value={personalNotes} onChange={(e) => setPersonalNotes(e.target.value)} placeholder="Esimerkiksi puuttuvat osat, säilytys tai omat huomiot…" className="min-h-[100px]" />
+              </div>
+              {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
+              <div className="flex justify-end">
+                <Button onClick={handleSavePersonalDetails} disabled={saving}>{saving ? 'Tallennetaan…' : 'Tallenna omat kokoelmatiedot'}</Button>
+              </div>
+            </div>
+          </ArchiveCard>
+        )}
       </div>
     </div>
   )
