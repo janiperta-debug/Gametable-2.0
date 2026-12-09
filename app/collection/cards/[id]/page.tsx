@@ -96,17 +96,20 @@ export default function TCGCardDetailPage() {
     setCustomImageUrl(selectedRow.custom_image_url ?? "")
     setConditionPublic(selectedRow.condition_public === true)
     setFoilPublic(selectedRow.foil_public === true)
-  }, [selectedRow?.id, selectedRow?.condition, selectedRow?.foil, selectedRow?.custom_image_url])
+  }, [selectedRow?.id, selectedRow?.condition, selectedRow?.foil, selectedRow?.custom_image_url, selectedRow?.condition_public, selectedRow?.foil_public])
 
-  async function saveDetails() {
-    if (!selectedRow) return
+  async function saveDetails(): Promise<boolean> {
+    if (!selectedRow) return false
     setSaving(true)
     setError("")
     const result = await updateTCGCollectionDetails(selectedRow.id, entryIds, { condition, foil, custom_image_url: customImageUrl.trim() || null, condition_public: conditionPublic, foil_public: foilPublic })
     setSaving(false)
     if (result.success) {
       await loadCards()
-    } else setError(result.error ?? "Kortin tietojen tallentaminen epäonnistui.")
+      return true
+    }
+    setError(result.error ?? "Kortin tietojen tallentaminen epäonnistui.")
+    return false
   }
 
   function cancelEdit() {
@@ -114,6 +117,8 @@ export default function TCGCardDetailPage() {
       setCondition(selectedRow.condition ?? "near_mint")
       setFoil(selectedRow.foil === true)
       setCustomImageUrl(selectedRow.custom_image_url ?? "")
+      setConditionPublic(selectedRow.condition_public === true)
+      setFoilPublic(selectedRow.foil_public === true)
     }
     setError("")
   }
@@ -171,7 +176,7 @@ export default function TCGCardDetailPage() {
             <div className="space-y-2"><label className="block text-sm font-medium">Kortin kunto</label><select value={condition} onChange={(event) => setCondition(event.target.value)} className={`h-11 w-full rounded-md px-3 text-sm text-foreground ${archiveField}`}>{CONDITIONS.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select><label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={conditionPublic} onChange={(event) => setConditionPublic(event.target.checked)}/> Näytä pelikavereille</label></div>
             <div className="space-y-2"><label className="block text-sm font-medium">Kortin versio</label><label className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/40 p-3 text-sm"><span>{foil ? "Foil" : "Non-foil"}</span><span className="flex items-center gap-2"><input type="checkbox" checked={foil} onChange={(event) => setFoil(event.target.checked)}/> Foil</span></label><label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={foilPublic} onChange={(event) => setFoilPublic(event.target.checked)}/> Näytä pelikavereille</label></div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <div className="flex justify-end gap-2"><ArchiveButton onClick={() => { cancelEdit(); setPersonalDetailsEditing(false) }} disabled={saving}>Peruuta</ArchiveButton><ArchiveButton onClick={async () => { await saveDetails(); }} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton></div>
+            <div className="flex justify-end gap-2"><ArchiveButton onClick={() => { cancelEdit(); setPersonalDetailsEditing(false) }} disabled={saving}>Peruuta</ArchiveButton><ArchiveButton onClick={async () => { if (await saveDetails()) setPersonalDetailsEditing(false) }} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton></div>
           </> : <div className="space-y-3 text-sm"><div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Kortin kunto</span><span className="font-medium">{CONDITIONS.find(([value]) => value === (selectedRow.condition ?? "near_mint"))?.[1] ?? "Near Mint"}</span></div><div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Kortin versio</span><span className="font-medium">{selectedRow.foil ? "Foil" : "Non-foil"}</span></div><p className="text-xs text-muted-foreground">{conditionPublic || foilPublic ? `Jaettuna pelikavereille: ${[conditionPublic && "kunto",foilPublic && "versio"].filter(Boolean).join(", ")}` : "Omat tiedot näkyvät vain sinulle."}</p></div>}
         </div>
       </ArchiveCard>
