@@ -448,6 +448,14 @@ export async function getUserMiniatureCollection(system?: MiniatureSystem) {
 }
 
 
+function fromStoredMiniaturePaintStatus(value: string | null | undefined): PaintStatus {
+  if (value === "wip") return "in_progress"
+  if (value === "battle_ready") return "painted"
+  if (value === "parade_ready") return "based"
+  if (value === "primed") return "primed"
+  return "unpainted"
+}
+
 export interface MiniatureDetailData {
   id: string
   kind: "catalog" | "custom"
@@ -503,7 +511,7 @@ export async function getUserMiniatureDetails(id: string): Promise<{ success: bo
         modelCount: catalogRow.model_count ?? 1,
         pointsTotal: catalogRow.points_total ?? null,
         basePoints: unit?.base_points ?? null,
-        paintStatus: mapMiniaturePaintStatus(typeof catalogRow.paint_status === "string" ? catalogRow.paint_status : "") ?? "unpainted",
+        paintStatus: fromStoredMiniaturePaintStatus(catalogRow.paint_status),
         imageUrl: unit?.image_url ?? unit?.image_source_url ?? null,
         notes: null,
         isWarlord: catalogRow.is_warlord === true,
@@ -534,7 +542,7 @@ export async function getUserMiniatureDetails(id: string): Promise<{ success: bo
       modelCount: customRow.model_count ?? 1,
       pointsTotal: customRow.points_total,
       basePoints: null,
-      paintStatus: mapMiniaturePaintStatus(typeof customRow.paint_status === "string" ? customRow.paint_status : "") ?? "unpainted",
+      paintStatus: fromStoredMiniaturePaintStatus(customRow.paint_status),
       imageUrl: customRow.image_url,
       notes: customRow.notes,
       isWarlord: false,
