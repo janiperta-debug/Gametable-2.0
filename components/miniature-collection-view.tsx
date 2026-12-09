@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react"
 import Image from "next/image"
+import Link from "next/link"
+import { Layers } from "lucide-react"
 import { Search, ArrowLeft } from "lucide-react"
 import { ArchiveCard, archiveField } from "@/components/archive-frame"
-import { CollectionCard } from "@/components/collection-card"
 import type { CollectionCardItem, CollectionEntry } from "@/lib/types/collection"
 import { useTranslations } from "@/lib/i18n"
 
@@ -135,16 +136,36 @@ export function MiniatureCollectionView({
       {visibleItems.length === 0 ? (
         <div className="py-10 text-center text-muted-foreground">{t("collection.miniatureView.noResults")}</div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleItems.map((item) => (
-            <CollectionCard
-              key={item.entry.ownershipId}
-              item={item}
-              onToggleWishlist={onToggleWishlist}
-              onUpdateCollection={onUpdateCollection}
-              showWishlistButton={showWishlistButton}
-            />
-          ))}
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          {visibleItems.map((item) => {
+            const detailTarget = item.entry.detailTarget || "/collection/miniatures/" + encodeURIComponent(item.entry.ownershipId)
+            return (
+              <ArchiveCard key={item.entry.ownershipId} className="min-w-0 overflow-hidden">
+                <Link href={detailTarget} className="group block min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-gold">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-black/20">
+                    <Image
+                      src={item.card.image && item.card.image !== "/placeholder.svg" ? item.card.image : "/images/fallbacks/miniatures-fallback.png"}
+                      alt={item.card.title}
+                      fill
+                      sizes="(max-width: 640px) 48vw, 320px"
+                      className="object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  </div>
+                  <div className="space-y-2 p-3">
+                    <h3 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 sm:text-base">{item.card.title}</h3>
+                    {(item.card.faction || item.card.unitType) && (
+                      <p className="line-clamp-1 text-xs text-muted-foreground">{[item.card.faction, item.card.unitType].filter(Boolean).join(" · ")}</p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      {item.card.modelCount != null && <span className="inline-flex items-center gap-1"><Layers className="h-3.5 w-3.5" />{item.card.modelCount} {t("collection.miniatureView.models")}</span>}
+                      {item.card.pointsTotal != null && <span>{item.card.pointsTotal} pts</span>}
+                      {item.card.paintStatus && <span className="truncate">{item.card.paintStatus}</span>}
+                    </div>
+                  </div>
+                </Link>
+              </ArchiveCard>
+            )
+          })}
         </div>
       )}
     </section>
