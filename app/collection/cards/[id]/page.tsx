@@ -7,6 +7,7 @@ import Link from "next/link"
 import { ArrowLeft, Loader2, Minus, Plus } from "lucide-react"
 import { getUserTCGCollection, updateTCGCollectionDetails, updateTCGCollectionQuantity } from "@/app/actions/tcg"
 import { ArchiveButton, ArchiveCard, ArchiveFrame, ArchiveIconButton, archiveField } from "@/components/archive-frame"
+import { CollectionEditToolbar } from "@/components/collection-edit-toolbar"
 
 type TCGRow = {
   id: string
@@ -54,6 +55,7 @@ export default function TCGCardDetailPage() {
   const [condition, setCondition] = useState("near_mint")
   const [foil, setFoil] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
   const [quantityBusy, setQuantityBusy] = useState(false)
   const [error, setError] = useState("")
 
@@ -93,8 +95,19 @@ export default function TCGCardDetailPage() {
     setError("")
     const result = await updateTCGCollectionDetails(selectedRow.id, entryIds, { condition, foil })
     setSaving(false)
-    if (result.success) await loadCards()
-    else setError(result.error ?? "Kortin tietojen tallentaminen epäonnistui.")
+    if (result.success) {
+      await loadCards()
+      setIsEditing(false)
+    } else setError(result.error ?? "Kortin tietojen tallentaminen epäonnistui.")
+  }
+
+  function cancelEdit() {
+    if (selectedRow) {
+      setCondition(selectedRow.condition ?? "near_mint")
+      setFoil(selectedRow.foil === true)
+    }
+    setError("")
+    setIsEditing(false)
   }
 
   async function changeQuantity(delta: number) {
@@ -137,10 +150,11 @@ export default function TCGCardDetailPage() {
 
   return (
     <main className="container mx-auto max-w-4xl px-4 py-6">
-      <div className="mb-5">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={() => router.back()} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Takaisin kokoelmaan
         </button>
+        <CollectionEditToolbar editing={isEditing} saving={saving} onEdit={() => setIsEditing(true)} onCancel={cancelEdit} onSave={saveDetails} />
       </div>
       <ArchiveCard>
         <div className="p-4 sm:p-6">
@@ -160,8 +174,10 @@ export default function TCGCardDetailPage() {
                 {card.set_code && <div><dt className="text-muted-foreground">Settikoodi</dt><dd className="mt-1 font-medium text-foreground">{card.set_code}</dd></div>}
                 {card.rarity && <div><dt className="text-muted-foreground">Harvinaisuus</dt><dd className="mt-1 font-medium text-foreground">{card.rarity}</dd></div>}
                 {card.external_id && <div><dt className="text-muted-foreground">Korttitunniste</dt><dd className="mt-1 break-all font-medium text-foreground">{card.external_id}</dd></div>}
+                {!isEditing && <div><dt className="text-muted-foreground">Kunto</dt><dd className="mt-1 font-medium text-foreground">{CONDITIONS.find(([value]) => value === (selectedRow.condition ?? "near_mint"))?.[1] ?? "Near Mint"}</dd></div>}
+                {!isEditing && <div><dt className="text-muted-foreground">Versio</dt><dd className="mt-1 font-medium text-foreground">{selectedRow.foil ? "Foil" : "Non-foil"}</dd></div>}
               </dl>
-              <div className="space-y-2">
+              {isEditing && <><div className="space-y-2">
                 <label htmlFor="card-condition" className="block text-sm font-medium text-foreground">Kortin kunto</label>
                 <select id="card-condition" value={condition} onChange={(event) => setCondition(event.target.value)} className={`h-11 w-full rounded-md px-3 text-sm text-foreground ${archiveField}`}>
                   {CONDITIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -171,7 +187,7 @@ export default function TCGCardDetailPage() {
                 <span><span className="block font-medium">Kortin versio</span><span className="text-muted-foreground">{foil ? "Foil" : "Non-foil"}</span></span>
                 <span className="flex items-center gap-2"><input type="checkbox" checked={foil} onChange={(event) => setFoil(event.target.checked)} className="h-4 w-4 accent-[var(--archive-gold,#d9b65c)]" /> Foil</span>
               </label>
-              <ArchiveButton fullWidth active disabled={saving} onClick={saveDetails}>{saving ? "Tallennetaan..." : "Tallenna muutokset"}</ArchiveButton>
+              </>}
               <ArchiveFrame weight="thin" corners={false} centerOrnaments={false}>
                 <div className="flex items-center justify-between gap-3 p-3">
                   <div><p className="text-sm text-muted-foreground">Kokoelmassa</p><p className="text-xl font-semibold text-foreground">×{quantity}</p></div>
