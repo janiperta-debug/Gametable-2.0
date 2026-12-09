@@ -41,6 +41,9 @@ interface Game {
   notes_public?: boolean
 }
 
+interface SharedCard { id:string; name:string; system:string|null; setName:string|null; rarity:string|null; imageUrl:string|null; condition:string|null; foil:boolean|null }
+interface SharedMiniature { id:string; name:string; systemName:string|null; factionName:string|null; unitType:string|null; imageUrl:string|null; modelCount:number|null; paintStatus:string|null; notes:string|null }
+
 interface CategoryCounts {
   boardGames: number
   rpg: number
@@ -66,6 +69,8 @@ interface PublicProfileClientProps {
   gameInterests: string[] | null
   gameCount: number
   games: Game[]
+  sharedCards: SharedCard[]
+  sharedMiniatures: SharedMiniature[]
   categoryCounts: CategoryCounts
   currentUserId: string | null
   initialFriendshipStatus: "none" | "pending" | "accepted" | "incoming"
@@ -80,6 +85,8 @@ export function PublicProfileClient({
   gameInterests,
   gameCount,
   games,
+  sharedCards,
+  sharedMiniatures,
   categoryCounts,
   currentUserId,
   initialFriendshipStatus,
@@ -353,6 +360,55 @@ export function PublicProfileClient({
               )}
             </div>
           </ArchiveCard>
+        )}
+
+        {profile.show_collection !== false && (sharedCards.length > 0 || sharedMiniatures.length > 0) && (
+          <>
+            {sharedCards.length > 0 && <ArchiveCard className="mb-6">
+              <div className="p-5">
+                <h2 className="mb-4 font-cinzel text-lg font-bold uppercase tracking-wide text-[var(--archive-gold,#d9b65c)]">{t("profile.tradingCards")} ({sharedCards.length})</h2>
+                <div className="space-y-3">
+                  {sharedCards.map((card, index) => <div key={card.id}>
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-accent-gold/10">
+                        {card.imageUrl ? <img src={card.imageUrl} alt="" className="h-full w-full object-contain"/> : <span className="text-xs text-accent-gold">TCG</span>}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{card.name}</p>
+                        <p className="text-xs text-muted-foreground">{[card.system?.toUpperCase(), card.setName, card.rarity].filter(Boolean).join(" · ")}</p>
+                        {(card.condition || card.foil !== null) && <p className="mt-1 text-xs text-muted-foreground">{[card.condition ? `Kunto: ${card.condition.replaceAll("_"," ")}` : null, card.foil === null ? null : card.foil ? "Foil" : "Non-foil"].filter(Boolean).join(" · ")}</p>}
+                      </div>
+                    </div>
+                    {index < sharedCards.length - 1 && <ArchiveDivider className="my-2"/>}
+                  </div>)}
+                </div>
+              </div>
+            </ArchiveCard>}
+            {sharedMiniatures.length > 0 && <ArchiveCard className="mb-6">
+              <div className="p-5">
+                <h2 className="mb-4 font-cinzel text-lg font-bold uppercase tracking-wide text-[var(--archive-gold,#d9b65c)]">{t("profile.otherMiniatureGames")} ({sharedMiniatures.length})</h2>
+                <div className="space-y-3">
+                  {sharedMiniatures.map((mini, index) => <div key={mini.id}>
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded bg-accent-gold/10">
+                        {mini.imageUrl ? <img src={mini.imageUrl} alt="" className="h-full w-full object-cover"/> : <span className="text-xs text-accent-gold">MINI</span>}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{mini.name}</p>
+                        <p className="text-xs text-muted-foreground">{[mini.systemName, mini.factionName, mini.unitType].filter(Boolean).join(" · ")}</p>
+                        {(mini.modelCount !== null || mini.paintStatus || mini.notes) && <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          {mini.modelCount !== null && <span>Mallimäärä: {mini.modelCount}</span>}
+                          {mini.paintStatus && <span>Maalaus: {mini.paintStatus.replaceAll("_"," ")}</span>}
+                          {mini.notes && <span className="basis-full line-clamp-2">{mini.notes}</span>}
+                        </div>}
+                      </div>
+                    </div>
+                    {index < sharedMiniatures.length - 1 && <ArchiveDivider className="my-2"/>}
+                  </div>)}
+                </div>
+              </div>
+            </ArchiveCard>}
+          </>
         )}
 
         {showTrophyCabinet && <ArchiveCard className="mb-6">

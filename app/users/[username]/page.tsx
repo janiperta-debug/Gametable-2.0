@@ -37,6 +37,29 @@ export default async function PublicProfilePage({ params }: PageProps) {
   // Get game_interests directly from profile
   const gameInterests = profile.game_interests as string[] | null
 
+  // Resolve viewer relationship before loading any collection details that may be shared only with friends.
+  const { data: { user } } = await supabase.auth.getUser()
+  let friendshipStatus: "none" | "pending" | "accepted" | "incoming" = "none"
+  let friendshipId: string | null = null
+  if (user && user.id !== profile.id) {
+    const { data: friendship } = await supabase
+      .from("friendships")
+      .select("id, status, requester_id")
+      .or(`and(requester_id.eq.${user.id},addressee_id.eq.${profile.id}),and(requester_id.eq.${profile.id},addressee_id.eq.${user.id})`)
+      .maybeSingle()
+    if (friendship) {
+      friendshipId = friendship.id
+      if (friendship.status === "accepted") friendshipStatus = "accepted"
+      else if (friendship.status === "pending") friendshipStatus = friendship.requester_id === user.id ? "pending" : "incoming"
+    }
+  }
+  const canSeePersonalDetails = user?.id === profile.id || friendshipStatus === "accepted"
+
+  type SharedCard = { id:string; name:string; system:string|null; setName:string|null; rarity:string|null; imageUrl:string|null; condition:string|null; foil:boolean|null }
+  type SharedMiniature = { id:string; name:string; systemName:string|null; factionName:string|null; unitType:string|null; imageUrl:string|null; modelCount:number|null; paintStatus:string|null; notes:string|null }
+  let sharedCards: SharedCard[] = []
+  let sharedMiniatures: SharedMiniature[] = []
+
   // Get game count
   const { count: gameCount } = await supabase
     .from("user_games")
@@ -78,6 +101,60 @@ export default async function PublicProfilePage({ params }: PageProps) {
         personal_rating_public: ug.personal_rating_public === true,
         notes_public: ug.notes_public === true,
       }))
+  }
+
+  // Load TCG cards and miniatures only when the collection itself is visible.
+  if (profile.show_collection !== false) {
+    const [{ data: cardRows }, { data: miniRows }, { data: customMiniRows }] = await Promise.all([
+      supabase.from("tcg_collection").select("id, condition, foil, condition_public, foil_public, card:tcg_cards(name, tcg_system, set_name, rarity, image_url)").eq("user_id", profile.id),
+      supabase.from("mini_army_units").select("id, model_count, paint_status, notes, model_count_public, paint_status_public, notes_public, custom_name, custom_image_url, unit:mini_units(name, unit_type, image_url, faction:mini_factions(name, system:mini_systems(name)))").eq("user_id", profile.id).eq("owned", true),
+      supabase.from("user_miniatures").select("id, name, system_name, faction_name, unit_type, model_count, paint_status, notes, image_url, model_count_public, paint_status_public, notes_public").eq("user_id", profile.id),
+    ])
+
+    sharedCards = (cardRows || []).flatMap(row => {
+      const card = Array.isArray(row.card) ? row.card[0] : row.card
+      if (!card) return []
+      return [{
+        id: row.id,
+        name: card.name || "Unknown card",
+        system: card.tcg_system,
+        setName: card.set_name,
+        rarity: card.rarity,
+        imageUrl: card.image_url,
+        condition: canSeePersonalDetails && row.condition_public === true ? row.condition : null,
+        foil: canSeePersonalDetails && row.foil_public === true ? row.foil : null,
+      }]
+    })
+
+    const catalogMiniatures = (miniRows || []).flatMap(row => {
+      const unit = Array.isArray(row.unit) ? row.unit[0] : row.unit
+      if (!unit) return []
+      const faction = Array.isArray(unit.faction) ? unit.faction[0] : unit.faction
+      const system = Array.isArray(faction?.system) ? faction.system[0] : faction?.system
+      return [{
+        id: row.id,
+        name: row.custom_name || unit.name || "Unknown miniature",
+        systemName: system?.name ?? null,
+        factionName: faction?.name ?? null,
+        unitType: unit.unit_type ?? null,
+        imageUrl: row.custom_image_url || unit.image_url || null,
+        modelCount: canSeePersonalDetails && row.model_count_public === true ? row.model_count : null,
+        paintStatus: canSeePersonalDetails && row.paint_status_public === true ? row.paint_status : null,
+        notes: canSeePersonalDetails && row.notes_public === true ? row.notes : null,
+      }]
+    })
+    const customMiniatures = (customMiniRows || []).map(row => ({
+      id: row.id,
+      name: row.name,
+      systemName: row.system_name,
+      factionName: row.faction_name,
+      unitType: row.unit_type,
+      imageUrl: row.image_url,
+      modelCount: canSeePersonalDetails && row.model_count_public === true ? row.model_count : null,
+      paintStatus: canSeePersonalDetails && row.paint_status_public === true ? row.paint_status : null,
+      notes: canSeePersonalDetails && row.notes_public === true ? row.notes : null,
+    }))
+    sharedMiniatures = [...catalogMiniatures, ...customMiniatures]
   }
 
   // Calculate category counts
@@ -136,29 +213,6 @@ export default async function PublicProfilePage({ params }: PageProps) {
     })
   }
 
-  // Get current user for friend button
-  const { data: { user } } = await supabase.auth.getUser()
-
-  // Check friendship status if logged in
-  let friendshipStatus: "none" | "pending" | "accepted" | "incoming" = "none"
-  let friendshipId: string | null = null
-  if (user && user.id !== profile.id) {
-    const { data: friendship } = await supabase
-      .from("friendships")
-      .select("id, status, requester_id")
-      .or(`and(requester_id.eq.${user.id},addressee_id.eq.${profile.id}),and(requester_id.eq.${profile.id},addressee_id.eq.${user.id})`)
-      .maybeSingle()
-    
-    if (friendship) {
-      friendshipId = friendship.id
-      if (friendship.status === "accepted") {
-        friendshipStatus = "accepted"
-      } else if (friendship.status === "pending") {
-        friendshipStatus = friendship.requester_id === user.id ? "pending" : "incoming"
-      }
-    }
-  }
-
   return (
     <PublicProfileClient 
       profile={profile}
@@ -168,6 +222,8 @@ export default async function PublicProfilePage({ params }: PageProps) {
       gameInterests={gameInterests}
       gameCount={gameCount ?? 0}
       games={games}
+      sharedCards={sharedCards}
+      sharedMiniatures={sharedMiniatures}
       categoryCounts={categoryCounts}
       currentUserId={user?.id ?? null}
       initialFriendshipStatus={friendshipStatus}
