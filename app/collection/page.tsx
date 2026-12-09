@@ -206,12 +206,7 @@ export default function Collection() {
                 ) : selectedCategory === "trading-cards" ? (
                   <TCGCollectionView entries={collectionEntries} onUpdate={handleUpdateCollection} />
                 ) : selectedCategory === "miniatures" ? (
-                  <MiniatureCollectionView
-                    cards={filteredAndSortedGames}
-                    onToggleWishlist={handleToggleWishlist}
-                    onUpdateCollection={handleUpdateCollection}
-                    showWishlistButton={true}
-                  />
+                  <MiniatureCollectionView cards={filteredAndSortedGames} />
                 ) : viewMode === "grid" ? (
                   <GameGrid
                     cards={filteredAndSortedGames}
