@@ -30,6 +30,10 @@ export default function MiniatureDetailPage() {
   const [imageUrl, setImageUrl] = useState("")
   const [notes, setNotes] = useState("")
   const [isWarlord, setIsWarlord] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [paintStatusPublic, setPaintStatusPublic] = useState(false)
+  const [notesPublic, setNotesPublic] = useState(false)
+  const [modelCountPublic, setModelCountPublic] = useState(false)
 
   const loadDetail = useCallback(async () => {
     setLoading(true)
@@ -52,6 +56,9 @@ export default function MiniatureDetailPage() {
     setImageUrl(value.imageUrl ?? "")
     setNotes(value.notes ?? "")
     setIsWarlord(value.isWarlord)
+    setPaintStatusPublic(value.paintStatusPublic)
+    setNotesPublic(value.notesPublic)
+    setModelCountPublic(value.modelCountPublic)
     setLoading(false)
   }, [id, t])
 
@@ -74,6 +81,9 @@ export default function MiniatureDetailPage() {
       imageUrl,
       notes,
       isWarlord,
+      paintStatusPublic,
+      notesPublic,
+      modelCountPublic,
     })
     setSaving(false)
     if (!result.success) {
@@ -123,7 +133,7 @@ export default function MiniatureDetailPage() {
         <button type="button" onClick={() => router.push(detail.systemCode || detail.systemName ? `/collection?category=miniatures&miniatureSystem=${encodeURIComponent(detail.systemCode || detail.systemName || "")}` : "/collection?category=miniatures")} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> {t("collection.miniatureDetail.back")}
         </button>
-        <ArchiveButton onClick={save} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna omat tiedot"}</ArchiveButton>
+        {editing ? <><ArchiveButton onClick={save} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton><ArchiveButton onClick={() => { cancelEdit(); setEditing(false) }} disabled={saving}>Peruuta</ArchiveButton></> : <ArchiveButton onClick={() => setEditing(true)}>Muokkaa tietoja</ArchiveButton>}
       </div>
       <ArchiveCard>
         <div className="p-4 sm:p-6">
@@ -147,13 +157,13 @@ export default function MiniatureDetailPage() {
                 {detail.basePoints != null && <div><p className="text-muted-foreground">{t("collection.miniatureDetail.basePoints")}</p><p className="mt-1 font-medium">{detail.basePoints} pts</p></div>}
               </div>
 
-              {!isEditing && <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="grid grid-cols-2 gap-3 text-sm">
                 <div><p className="text-muted-foreground">{t("collection.miniatureDetail.modelCount")}</p><p className="mt-1 font-medium">{detail.modelCount}</p></div>
                 <div><p className="text-muted-foreground">{t("collection.miniatureDetail.points")}</p><p className="mt-1 font-medium">{detail.pointsTotal ?? detail.basePoints ?? "—"}</p></div>
                 <div><p className="text-muted-foreground">{t("collection.miniatureDetail.paintStatus")}</p><p className="mt-1 font-medium">{t(`collection.miniatureView.paintStatuses.${detail.paintStatus}`)}</p></div>
                 {detail.kind === "catalog" && <div><p className="text-muted-foreground">Rooli</p><p className="mt-1 font-medium">{detail.isWarlord ? "Warlord" : "Ei Warlord"}</p></div>}
-              </div>}
-              {isEditing && <div className="space-y-4">
+              </div>
+              {editing ? <div className="space-y-4">
                 <div>
                   <label className={labelClass}>{t("collection.miniatureDetail.name")}</label>
                   <input value={name} onChange={(event) => setName(event.target.value)} className={fieldClass} />
@@ -181,9 +191,10 @@ export default function MiniatureDetailPage() {
                     {t("collection.miniatureDetail.warlord")}
                   </label>
                 )}
+                <div className="space-y-2 rounded-lg border border-border/60 p-3 text-sm"><p className="font-medium">Jakaminen pelikavereille</p><label className="flex items-center gap-2"><input type="checkbox" checked={modelCountPublic} onChange={(event) => setModelCountPublic(event.target.checked)} /> Mallimäärä</label><label className="flex items-center gap-2"><input type="checkbox" checked={paintStatusPublic} onChange={(event) => setPaintStatusPublic(event.target.checked)} /> Maalaustilanne</label><label className="flex items-center gap-2"><input type="checkbox" checked={notesPublic} onChange={(event) => setNotesPublic(event.target.checked)} /> Muistiinpanot</label></div>
                 {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-              </div>}
-              {!isEditing && error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+              </div> : <div className="space-y-2 text-sm"><p className="text-muted-foreground">Omat kokoelmatiedot</p><p>Mallimäärä: {detail.modelCount}</p><p>Maalaustilanne: {t(`collection.miniatureView.paintStatuses.${detail.paintStatus}`)}</p><p>Omat muistiinpanot: {detail.notes || "Ei muistiinpanoja"}</p><p className="text-xs text-muted-foreground">{modelCountPublic || paintStatusPublic || notesPublic ? "Valitut tiedot jaetaan pelikavereille." : "Omat tiedot näkyvät vain sinulle."}</p></div>}
+              {!editing && error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
             </div>
           </div>
         </div>

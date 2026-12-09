@@ -471,6 +471,9 @@ export interface MiniatureDetailData {
   imageUrl: string | null
   notes: string | null
   isWarlord: boolean
+  paintStatusPublic: boolean
+  notesPublic: boolean
+  modelCountPublic: boolean
 }
 
 export async function getUserMiniatureDetails(id: string): Promise<{ success: boolean; error?: string; data?: MiniatureDetailData }> {
@@ -482,7 +485,7 @@ export async function getUserMiniatureDetails(id: string): Promise<{ success: bo
   const { data: catalogRow, error: catalogError } = await supabase
     .from("mini_army_units")
     .select(`
-      id, model_count, points_total, paint_status, custom_name, is_warlord, custom_image_url, notes,
+      id, model_count, points_total, paint_status, custom_name, is_warlord, custom_image_url, notes, paint_status_public, notes_public, model_count_public,
       unit:mini_units (
         id, name, unit_type, base_points, image_url, image_source_url,
         faction:mini_factions ( name, system:mini_systems ( code, name ) )
@@ -515,13 +518,16 @@ export async function getUserMiniatureDetails(id: string): Promise<{ success: bo
         imageUrl: catalogRow.custom_image_url ?? unit?.image_url ?? unit?.image_source_url ?? null,
         notes: catalogRow.notes ?? null,
         isWarlord: catalogRow.is_warlord === true,
+        paintStatusPublic: catalogRow.paint_status_public === true,
+        notesPublic: catalogRow.notes_public === true,
+        modelCountPublic: catalogRow.model_count_public === true,
       },
     }
   }
 
   const { data: customRow, error: customError } = await supabase
     .from("user_miniatures")
-    .select("id, name, system_name, faction_name, unit_type, model_count, points_total, paint_status, image_url, notes")
+    .select("id, name, system_name, faction_name, unit_type, model_count, points_total, paint_status, image_url, notes, paint_status_public, notes_public, model_count_public")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle()
@@ -546,6 +552,9 @@ export async function getUserMiniatureDetails(id: string): Promise<{ success: bo
       imageUrl: customRow.image_url,
       notes: customRow.notes,
       isWarlord: false,
+      paintStatusPublic: customRow.paint_status_public === true,
+      notesPublic: customRow.notes_public === true,
+      modelCountPublic: customRow.model_count_public === true,
     },
   }
 }
@@ -561,6 +570,9 @@ export interface UpdateMiniatureDetailsInput {
   imageUrl?: string
   notes?: string
   isWarlord?: boolean
+  paintStatusPublic?: boolean
+  notesPublic?: boolean
+  modelCountPublic?: boolean
 }
 
 export async function updateUserMiniatureDetails(
@@ -600,6 +612,9 @@ export async function updateUserMiniatureDetails(
       paint_status: paintStatus,
       image_url: imageUrl,
       notes: input.notes?.trim() || null,
+      paint_status_public: input.paintStatusPublic === true,
+      notes_public: input.notesPublic === true,
+      model_count_public: input.modelCountPublic === true,
     }).eq("id", id).eq("user_id", user.id)
     if (error) return { success: false, error: error.message }
     return { success: true }

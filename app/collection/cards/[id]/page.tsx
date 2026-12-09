@@ -14,6 +14,8 @@ type TCGRow = {
   condition: string | null
   foil: boolean | null
   custom_image_url?: string | null
+  condition_public?: boolean
+  foil_public?: boolean
   card: {
     id: string
     external_id: string | null
@@ -57,6 +59,9 @@ export default function TCGCardDetailPage() {
   const [saving, setSaving] = useState(false)
   const isEditing = true
   const [customImageUrl, setCustomImageUrl] = useState("")
+  const [conditionPublic, setConditionPublic] = useState(false)
+  const [foilPublic, setFoilPublic] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [quantityBusy, setQuantityBusy] = useState(false)
   const [error, setError] = useState("")
 
@@ -89,13 +94,15 @@ export default function TCGCardDetailPage() {
     setCondition(selectedRow.condition ?? "near_mint")
     setFoil(selectedRow.foil === true)
     setCustomImageUrl(selectedRow.custom_image_url ?? "")
+    setConditionPublic(selectedRow.condition_public === true)
+    setFoilPublic(selectedRow.foil_public === true)
   }, [selectedRow?.id, selectedRow?.condition, selectedRow?.foil, selectedRow?.custom_image_url])
 
   async function saveDetails() {
     if (!selectedRow) return
     setSaving(true)
     setError("")
-    const result = await updateTCGCollectionDetails(selectedRow.id, entryIds, { condition, foil, custom_image_url: customImageUrl.trim() || null })
+    const result = await updateTCGCollectionDetails(selectedRow.id, entryIds, { condition, foil, custom_image_url: customImageUrl.trim() || null, condition_public: conditionPublic, foil_public: foilPublic })
     setSaving(false)
     if (result.success) {
       await loadCards()
@@ -155,7 +162,7 @@ export default function TCGCardDetailPage() {
         <button type="button" onClick={() => router.back()} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Takaisin kokoelmaan
         </button>
-        <div className="flex items-center gap-2"><ArchiveButton onClick={saveDetails} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna omat tiedot"}</ArchiveButton></div>
+        <div className="flex items-center gap-2">{editing ? <><ArchiveButton onClick={saveDetails} disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</ArchiveButton><ArchiveButton onClick={() => { cancelEdit(); setEditing(false) }} disabled={saving}>Peruuta</ArchiveButton></> : <ArchiveButton onClick={() => setEditing(true)}>Muokkaa tietoja</ArchiveButton>}</div>
       </div>
       <ArchiveCard>
         <div className="p-4 sm:p-6">
@@ -175,10 +182,10 @@ export default function TCGCardDetailPage() {
                 {card.set_code && <div><dt className="text-muted-foreground">Settikoodi</dt><dd className="mt-1 font-medium text-foreground">{card.set_code}</dd></div>}
                 {card.rarity && <div><dt className="text-muted-foreground">Harvinaisuus</dt><dd className="mt-1 font-medium text-foreground">{card.rarity}</dd></div>}
                 {card.external_id && <div><dt className="text-muted-foreground">Korttitunniste</dt><dd className="mt-1 break-all font-medium text-foreground">{card.external_id}</dd></div>}
-                {!isEditing && <div><dt className="text-muted-foreground">Kunto</dt><dd className="mt-1 font-medium text-foreground">{CONDITIONS.find(([value]) => value === (selectedRow.condition ?? "near_mint"))?.[1] ?? "Near Mint"}</dd></div>}
-                {!isEditing && <div><dt className="text-muted-foreground">Versio</dt><dd className="mt-1 font-medium text-foreground">{selectedRow.foil ? "Foil" : "Non-foil"}</dd></div>}
+                <div><dt className="text-muted-foreground">Kunto</dt><dd className="mt-1 font-medium text-foreground">{CONDITIONS.find(([value]) => value === (selectedRow.condition ?? "near_mint"))?.[1] ?? "Near Mint"}</dd></div>
+                <div><dt className="text-muted-foreground">Versio</dt><dd className="mt-1 font-medium text-foreground">{selectedRow.foil ? "Foil" : "Non-foil"}</dd></div>
               </dl>
-              <><div className="space-y-2">
+              {editing ? <><div className="space-y-2">
                 <label htmlFor="card-condition" className="block text-sm font-medium text-foreground">Kortin kunto</label>
                 <select id="card-condition" value={condition} onChange={(event) => setCondition(event.target.value)} className={`h-11 w-full rounded-md px-3 text-sm text-foreground ${archiveField}`}>
                   {CONDITIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -188,7 +195,7 @@ export default function TCGCardDetailPage() {
                 <span><span className="block font-medium">Kortin versio</span><span className="text-muted-foreground">{foil ? "Foil" : "Non-foil"}</span></span>
                 <span className="flex items-center gap-2"><input type="checkbox" checked={foil} onChange={(event) => setFoil(event.target.checked)} className="h-4 w-4 accent-[var(--archive-gold,#d9b65c)]" /> Foil</span>
               </label>
-              <div className="space-y-2"><label htmlFor="card-personal-image" className="block text-sm font-medium text-foreground">Oma kuvan URL</label><input id="card-personal-image" type="url" value={customImageUrl} onChange={(event) => setCustomImageUrl(event.target.value)} placeholder="https://…" className={`h-11 w-full rounded-md px-3 text-sm text-foreground ${archiveField}`} /></div></>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={conditionPublic} onChange={(event) => setConditionPublic(event.target.checked)} /> Jaa kortin kunto pelikavereille</label><label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={foilPublic} onChange={(event) => setFoilPublic(event.target.checked)} /> Jaa kortin versio pelikavereille</label><div className="space-y-2"><label htmlFor="card-personal-image" className="block text-sm font-medium text-foreground">Oma kuvan URL</label><input id="card-personal-image" type="url" value={customImageUrl} onChange={(event) => setCustomImageUrl(event.target.value)} placeholder="https://…" className={`h-11 w-full rounded-md px-3 text-sm text-foreground ${archiveField}`} /></div></> : <p className="text-xs text-muted-foreground">{conditionPublic || foilPublic ? "Valitut tiedot jaetaan pelikavereille." : "Omat tiedot näkyvät vain sinulle."}</p>}
               <ArchiveFrame weight="thin" corners={false} centerOrnaments={false}>
                 <div className="flex items-center justify-between gap-3 p-3">
                   <div><p className="text-sm text-muted-foreground">Kokoelmassa</p><p className="text-xl font-semibold text-foreground">×{quantity}</p></div>
