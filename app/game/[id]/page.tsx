@@ -16,7 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { ArrowLeft, Edit, Save, X, Star, Users, Clock, Loader2, Trash2 } from "lucide-react"
+import { ArrowLeft, Star, Users, Clock, Loader2, Trash2 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { getGameById, updateGame, updateUserGame, removeGameFromCollection, reclassifyGameCategory, type GameCategory } from "@/app/actions/games"
