@@ -6,6 +6,7 @@ import Image from "next/image"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import { getUserMiniatureDetails, updateUserMiniatureDetails, type MiniatureDetailData, type PaintStatus } from "@/app/actions/miniatures"
 import { ArchiveButton, ArchiveCard, ArchiveFrame, archiveField } from "@/components/archive-frame"
+import { CollectionEditToolbar } from "@/components/collection-edit-toolbar"
 import { useTranslations } from "@/lib/i18n"
 
 const PAINT_STATUSES: PaintStatus[] = ["unpainted", "primed", "in_progress", "painted", "based"]
@@ -18,6 +19,7 @@ export default function MiniatureDetailPage() {
   const [detail, setDetail] = useState<MiniatureDetailData | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
   const [error, setError] = useState("")
   const [name, setName] = useState("")
   const [systemName, setSystemName] = useState("")
@@ -80,6 +82,23 @@ export default function MiniatureDetailPage() {
       return
     }
     await loadDetail()
+    setIsEditing(false)
+  }
+
+  function cancelEdit() {
+    if (!detail) return
+    setName(detail.name)
+    setSystemName(detail.systemName ?? "")
+    setFactionName(detail.factionName ?? "")
+    setUnitType(detail.unitType ?? "")
+    setModelCount(String(detail.modelCount))
+    setPointsTotal(detail.pointsTotal == null ? "" : String(detail.pointsTotal))
+    setPaintStatus(detail.paintStatus)
+    setImageUrl(detail.imageUrl ?? "")
+    setNotes(detail.notes ?? "")
+    setIsWarlord(detail.isWarlord)
+    setError("")
+    setIsEditing(false)
   }
 
   if (loading) {
@@ -103,10 +122,11 @@ export default function MiniatureDetailPage() {
 
   return (
     <main className="container mx-auto max-w-5xl px-4 py-6">
-      <div className="mb-5">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={() => router.push(detail.systemCode || detail.systemName ? `/collection?category=miniatures&miniatureSystem=${encodeURIComponent(detail.systemCode || detail.systemName || "")}` : "/collection?category=miniatures")} className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> {t("collection.miniatureDetail.back")}
         </button>
+        <CollectionEditToolbar editing={isEditing} saving={saving} onEdit={() => setIsEditing(true)} onCancel={cancelEdit} onSave={save} saveLabel={t("collection.miniatureDetail.save")} editLabel="Muokkaa" cancelLabel={t("common.cancel")} />
       </div>
       <ArchiveCard>
         <div className="p-4 sm:p-6">
@@ -130,7 +150,13 @@ export default function MiniatureDetailPage() {
                 {detail.basePoints != null && <div><p className="text-muted-foreground">{t("collection.miniatureDetail.basePoints")}</p><p className="mt-1 font-medium">{detail.basePoints} pts</p></div>}
               </div>
 
-              <div className="space-y-4">
+              {!isEditing && <div className="grid grid-cols-2 gap-3 text-sm">
+                <div><p className="text-muted-foreground">{t("collection.miniatureDetail.modelCount")}</p><p className="mt-1 font-medium">{detail.modelCount}</p></div>
+                <div><p className="text-muted-foreground">{t("collection.miniatureDetail.points")}</p><p className="mt-1 font-medium">{detail.pointsTotal ?? detail.basePoints ?? "—"}</p></div>
+                <div><p className="text-muted-foreground">{t("collection.miniatureDetail.paintStatus")}</p><p className="mt-1 font-medium">{t(`collection.miniatureView.paintStatuses.${detail.paintStatus}`)}</p></div>
+                {detail.kind === "catalog" && <div><p className="text-muted-foreground">Rooli</p><p className="mt-1 font-medium">{detail.isWarlord ? "Warlord" : "Ei Warlord"}</p></div>}
+              </div>}
+              {isEditing && <div className="space-y-4">
                 <div>
                   <label className={labelClass}>{t("collection.miniatureDetail.name")}</label>
                   <input value={name} onChange={(event) => setName(event.target.value)} className={fieldClass} />
@@ -160,9 +186,9 @@ export default function MiniatureDetailPage() {
                     {t("collection.miniatureDetail.warlord")}
                   </label>
                 )}
-                <ArchiveButton fullWidth active disabled={saving} onClick={save}>{saving ? t("collection.miniatureDetail.saving") : t("collection.miniatureDetail.save")}</ArchiveButton>
                 {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-              </div>
+              </div>}
+              {!isEditing && error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
             </div>
           </div>
         </div>
