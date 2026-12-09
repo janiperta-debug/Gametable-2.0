@@ -2,9 +2,8 @@
 
 import { useState, useMemo, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { CollectionHeader, type SortOption, type ViewMode, type StatusFilter } from "@/components/collection-header"
+import { CollectionHeader, type SortOption, type StatusFilter } from "@/components/collection-header"
 import { CollectionFilters } from "@/components/collection-filters"
-import { GameGrid } from "@/components/game-grid"
 import { GameList } from "@/components/game-list"
 import { TCGCollectionView } from "@/components/tcg-collection-view"
 import { MiniatureCollectionView } from "@/components/miniature-collection-view"
@@ -42,7 +41,6 @@ export default function Collection() {
   const { games: userGames, collectionEntries, loading, refetch } = useCollection()
   const [activeMarketplaceGameIds, setActiveMarketplaceGameIds] = useState<Set<string>>(new Set())
 
-  const [viewMode, setViewMode] = useState<ViewMode>("grid")
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCategory, setSelectedCategory] = useState<CategoryType>("all")
 
@@ -170,8 +168,6 @@ export default function Collection() {
         {activeTab === "my-games" ? (
           <>
             <CollectionHeader
-              viewMode={viewMode}
-              setViewMode={setViewMode}
               searchQuery={searchQuery}
               setSearchQuery={setSearchQuery}
               selectedCategory={selectedCategory}
@@ -214,16 +210,6 @@ export default function Collection() {
                   <TCGCollectionView entries={collectionEntries} onUpdate={handleUpdateCollection} />
                 ) : selectedCategory === "miniatures" ? (
                   <MiniatureCollectionView cards={filteredAndSortedGames} />
-                ) : viewMode === "grid" ? (
-                  <GameGrid
-                    cards={filteredAndSortedGames}
-                    onToggleForTrade={handleToggleForTrade}
-                    onToggleWishlist={handleToggleWishlist}
-                    onRemoveTCGCard={handleRemoveTCGCard}
-                    onUpdateCollection={handleUpdateCollection}
-                    showMarketplaceButton={true}
-                    showWishlistButton={true}
-                  />
                 ) : (
                   <GameList cards={filteredAndSortedGames} onRemoveTCGCard={handleRemoveTCGCard} onUpdateCollection={handleUpdateCollection} />
                 )}

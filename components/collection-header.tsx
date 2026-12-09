@@ -5,18 +5,15 @@ import { cn } from "@/lib/utils"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Search, Grid, List, Store } from "lucide-react"
+import { Search, Store } from "lucide-react"
 import { useTranslations } from "@/lib/i18n"
 import { hasVisibleCategory } from "@/lib/collection/filters"
 
 type CategoryType = "all" | "board-games" | "rpgs" | "miniatures" | "trading-cards"
 export type StatusFilter = "all" | "owned" | "wishlist" | "marketplace"
 export type SortOption = "name-asc" | "name-desc" | "rating-high" | "rating-low" | "year" | "playtime"
-export type ViewMode = "grid" | "list"
 
 interface CollectionHeaderProps {
-  viewMode: ViewMode
-  setViewMode: (mode: ViewMode) => void
   searchQuery: string
   setSearchQuery: (query: string) => void
   selectedCategory: CategoryType
@@ -31,7 +28,7 @@ interface CollectionHeaderProps {
   statusCounts?: { all: number; owned: number; wishlist: number; marketplace: number }
 }
 
-export function CollectionHeader({ viewMode, setViewMode, searchQuery, setSearchQuery, selectedCategory, setSelectedCategory, statusFilter, setStatusFilter, sortBy, setSortBy, onAddGame, categoryCounts, statusCounts }: CollectionHeaderProps) {
+export function CollectionHeader({ searchQuery, setSearchQuery, selectedCategory, setSelectedCategory, statusFilter, setStatusFilter, sortBy, setSortBy, onAddGame, categoryCounts, statusCounts }: CollectionHeaderProps) {
   const t = useTranslations()
   const categories = [
     { id: "all" as CategoryType, labelKey: "collection.allGames", count: categoryCounts?.all ?? 0 },
@@ -64,7 +61,7 @@ export function CollectionHeader({ viewMode, setViewMode, searchQuery, setSearch
       </div>
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div className="relative flex-1"><Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder={t("collection.searchCollection")} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className={cn("pl-10 font-body", archiveField)} /></div>
-        <div className="flex items-center gap-2"><DropdownMenu><DropdownMenuTrigger asChild><ArchiveButton>{t(currentSort.labelKey)}</ArchiveButton></DropdownMenuTrigger><DropdownMenuContent align="end" className={archiveSelectContent}>{sortOptions.map((option) => <DropdownMenuItem key={option.value} className={cn("font-body cursor-pointer", archiveSelectItem)} onClick={() => setSortBy(option.value)}>{t(option.labelKey)}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu><div className="flex items-center gap-2 flex-shrink-0"><ArchiveIconButton icon={<Grid className="h-4 w-4" />} active={viewMode === "grid"} aria-pressed={viewMode === "grid"} aria-label={t("collection.gridView")} onClick={() => setViewMode("grid")} /><ArchiveIconButton icon={<List className="h-4 w-4" />} active={viewMode === "list"} aria-pressed={viewMode === "list"} aria-label={t("collection.listView")} onClick={() => setViewMode("list")} /></div></div>
+        <div className="flex items-center gap-2"><DropdownMenu><DropdownMenuTrigger asChild><ArchiveButton>{t(currentSort.labelKey)}</ArchiveButton></DropdownMenuTrigger><DropdownMenuContent align="end" className={archiveSelectContent}>{sortOptions.map((option) => <DropdownMenuItem key={option.value} className={cn("font-body cursor-pointer", archiveSelectItem)} onClick={() => setSortBy(option.value)}>{t(option.labelKey)}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></div>
       </div>
     </div>
   )
