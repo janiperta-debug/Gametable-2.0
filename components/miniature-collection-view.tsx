@@ -30,7 +30,7 @@ function getSystemIdentity(entry: CollectionEntry, item: MiniatureItem) {
   return {
     id: code || systemName || gameName || "other",
     name: systemName || gameName || code || "Other miniatures",
-    logo: code ? `/images/miniature-logos/${code}.svg` : null,
+    logo: code ? `/images/miniature-logos/${code}.png` : null,
   }
 }
 
