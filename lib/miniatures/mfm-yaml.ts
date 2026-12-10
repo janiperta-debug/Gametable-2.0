@@ -26,7 +26,7 @@ function requiredString(record: Record<string, unknown>, key: string): string {
 }
 
 function parseArmyCopyRange(range: string): { min: number; max: number | null } {
-  const match = range.match(/^\\[(\\d+),(\\d*)(\\]|\\))$/)
+  const match = range.match(/^\[(\d+),(\d*)(\]|\))$/)
   if (!match) throw new Error(`Unsupported MFM pricing range: ${range}`)
   const min = Number(match[1])
   const max = match[2] === "" ? null : Number(match[2])
