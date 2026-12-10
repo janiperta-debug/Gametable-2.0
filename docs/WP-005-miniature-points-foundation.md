@@ -21,7 +21,8 @@ Do not assume that unit catalog data and points data share one source.
 For Warhammer 40,000:
 - **Points authority:** the current official Games Workshop Munitorum Field Manual (MFM), https://mfm.warhammer-community.com/en.
 - **Unit/rules reference:** Wahapedia may be used for datasheet context and cross-checking, but it is not the authority for current points when MFM provides them: https://wahapedia.ru/.
-- **Secondary structured mirror:** BSData's wh40k-11e-mfm repository may be investigated as a machine-readable convenience, but it must never supersede MFM and its revision must be verified before use: https://github.com/BSData/wh40k-11e-mfm.
+- **Primary import feed for the interim:** BSData's `wh40k-11e-mfm` structured mirror, pinned to its MFM v1.6 dataset while that is the latest published version in the repository. It is a convenience mirror of official MFM data, not a separate points authority: https://github.com/BSData/wh40k-11e-mfm.
+- **Version policy:** use the available v1.6 dataset as an explicitly labelled interim baseline. Do not mix in v1.7 values from another source or imply that v1.6 is current official data. When BSData publishes v1.7, import it as a new candidate snapshot, validate the diff, then publish it while retaining v1.6 history.
 - The official Warhammer 40,000 downloads page is https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/.
 
 Each game system must define its own primary points/cost source and optional secondary/cross-check sources. Source authority is per system and per data domain (unit identity/rules versus points).
@@ -82,8 +83,8 @@ An army list must resolve the cost option using that game's rules and the chosen
 - The CSV parser handles quoted commas/newlines, validates the expected schema, preserves source row numbers and raw tier/label fields, and refuses to guess the meaning of unknown columns.
 - Point cells are parsed only when they contain a non-negative integer; malformed or blank values remain unavailable.
 - Added parser tests for the observed header layout, quoted fields, schema drift and invalid point cells.
-- This is a source-format adapter, not yet a full importer: row categories and tier semantics still need to be verified against a current MFM 1.7 export before mapping rows into cost options.
-- The BSData repository's indexed changelog currently tops out at MFM v1.6 (23 October 2026), while the official site announced MFM v1.7 on 9 December 2026. Treat the mirror as stale until its revision catches up or the official export is captured directly.
+- This is a source-format adapter, not yet a full importer: row categories and tier semantics still need to be verified against the v1.6 dataset before mapping rows into cost options.
+- The BSData repository's published `DATA-CHANGELOG.md` currently lists MFM v1.6 as its latest structured dataset (October 2026), while the official site announced MFM v1.7 on 9 December 2026. We have therefore chosen v1.6 as a deliberate interim import baseline, clearly labelled as such, rather than blocking the feature or silently substituting unverified v1.7 data.
 
 ## Implementation progress
 
@@ -105,15 +106,15 @@ Not yet done:
 
 1. Review and apply the normalized cost-options schema.
 2. Define the official MFM as the 40K points authority; treat Wahapedia as unit/rules context and BSData as an optional secondary machine-readable mirror only.
-3. Obtain/export the current interactive MFM data and confirm its actual data shape and revision. Older indexed PDF/mirror copies must not be mistaken for current points.
-4. Build source adapters and an import preview/change report. Match source unit names to canonical `mini_units` records with explicit review for unmatched or ambiguous records.
+3. Pin and obtain the BSData MFM v1.6 dataset as the interim baseline; record the exact upstream commit/revision and source fingerprint. Confirm the actual data shape and row semantics before mapping.
+4. Build the v1.6 source adapter and an import preview/change report. Match source unit names to canonical `mini_units` records with explicit review for unmatched or ambiguous records. Keep the importer version-aware so v1.7 can be added as a new snapshot when BSData publishes it.
 5. Add scheduled source checks using revision/content fingerprints. A detected change creates a candidate import; it does not auto-publish.
 6. Import current official 40K costs, including model-count tiers and any duplicate-unit/army-selection cost tiers present in the source.
 7. Add a cost resolver for army-list configuration; do not flatten model-size or army-instance tiers into `base_points`.
 8. Update existing owned records / legacy fields safely; do not overwrite user-entered custom costs or treat collection model count as an army configuration.
 9. Add system-specific source/cost adapters as each roster builder is implemented.
 
-The official interactive source is https://mfm.warhammer-community.com/en. The official downloads page is https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/. The official update notice is dated 9 December 2026 and announces MFM v1.7. The BSData structured mirror at https://github.com/BSData/wh40k-11e-mfm exposes a points CSV with columns faction, unit, groupTitle, legends, range, label, models, points, desc and addon; however, its indexed changelog currently ends at v1.6 (23 October 2026). It is therefore useful for validating the file schema and parser, but not as a current v1.7 data source. The direct official export and exact tier semantics still need to be captured before importing costs.
+The official interactive source is https://mfm.warhammer-community.com/en. The official downloads page is https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/. The official update notice dated 9 December 2026 announces MFM v1.7. The BSData structured mirror at https://github.com/BSData/wh40k-11e-mfm exposes a points CSV with columns `faction, unit, groupTitle, legends, range, label, models, points, desc, addon`; its published changelog currently tops out at v1.6. Decision: use that v1.6 snapshot as the interim baseline, with explicit version labelling and history. Capture the exact upstream commit and fingerprint at import time; add v1.7 only when it appears in the structured mirror and passes candidate validation.
 
 ## Acceptance checks
 
