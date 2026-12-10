@@ -78,7 +78,12 @@ An army list must resolve the cost option using that game's rules and the chosen
 
 - Added `lib/miniatures/cost-source-registry.ts` with source authority/format/revision metadata and a pure snapshot comparison helper.
 - Snapshot comparison detects first observation, published revision changes, content fingerprint changes, and item-count changes.
-- This is the deterministic core for future scheduled source checks. It does not fetch remote sources, publish costs, or mutate the database by itself.
+- Added `lib/miniatures/mfm-csv.ts` for the published BSData `points.csv` column layout: `faction, unit, groupTitle, legends, range, label, models, points, desc, addon`.
+- The CSV parser handles quoted commas/newlines, validates the expected schema, preserves source row numbers and raw tier/label fields, and refuses to guess the meaning of unknown columns.
+- Point cells are parsed only when they contain a non-negative integer; malformed or blank values remain unavailable.
+- Added parser tests for the observed header layout, quoted fields, schema drift and invalid point cells.
+- This is a source-format adapter, not yet a full importer: row categories and tier semantics still need to be verified against a current MFM 1.7 export before mapping rows into cost options.
+- The BSData repository's indexed changelog currently tops out at MFM v1.6 (23 October 2026), while the official site announced MFM v1.7 on 9 December 2026. Treat the mirror as stale until its revision catches up or the official export is captured directly.
 
 ## Implementation progress
 
@@ -108,7 +113,7 @@ Not yet done:
 8. Update existing owned records / legacy fields safely; do not overwrite user-entered custom costs or treat collection model count as an army configuration.
 9. Add system-specific source/cost adapters as each roster builder is implemented.
 
-The official interactive source is https://mfm.warhammer-community.com/en. The official downloads page is https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/. The official update notice is dated 9 December 2026. The interactive page's exact export format remains unverified in this environment. A third-party structured mirror has been identified at https://github.com/BSData/wh40k-11e-mfm, but its revision/currentness must be checked against the official MFM before use. The importer must not be written against an assumed page/API shape; first capture a real current export and add a fixture from it.
+The official interactive source is https://mfm.warhammer-community.com/en. The official downloads page is https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/. The official update notice is dated 9 December 2026 and announces MFM v1.7. The BSData structured mirror at https://github.com/BSData/wh40k-11e-mfm exposes a points CSV with columns faction, unit, groupTitle, legends, range, label, models, points, desc and addon; however, its indexed changelog currently ends at v1.6 (23 October 2026). It is therefore useful for validating the file schema and parser, but not as a current v1.7 data source. The direct official export and exact tier semantics still need to be captured before importing costs.
 
 ## Acceptance checks
 
