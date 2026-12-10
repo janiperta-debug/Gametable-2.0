@@ -14,15 +14,32 @@ Design baseline. No production database changes are included in this work item.
 - Other systems' catalog records mostly have no points value, by design. Examples include Blood Bowl and Marvel: Crisis Protocol, where their roster cost semantics differ from Warhammer 40,000.
 - The existing schema allows `mini_units.base_points` to be null. It is not a suitable universal source of truth for games where a unit has multiple legal sizes or costs.
 
-## Source policy: Warhammer 40,000 first
+## Source policy: source-specific authority and update tracking
 
-Use the current official Games Workshop Munitorum Field Manual as the authoritative points source:
-- https://mfm.warhammer-community.com/en
-- Official Warhammer 40,000 downloads page: https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/
+Do not assume that unit catalog data and points data share one source.
 
-The official downloads page reports an update on 9 December 2026. Point data must retain its edition/version and source URL so future updates can be compared and audited.
+For Warhammer 40,000:
+- **Points authority:** the current official Games Workshop Munitorum Field Manual (MFM), https://mfm.warhammer-community.com/en.
+- **Unit/rules reference:** Wahapedia may be used for datasheet context and cross-checking, but it is not the authority for current points when MFM provides them: https://wahapedia.ru/.
+- **Secondary structured mirror:** BSData's wh40k-11e-mfm repository may be investigated as a machine-readable convenience, but it must never supersede MFM and its revision must be verified before use: https://github.com/BSData/wh40k-11e-mfm.
+- The official Warhammer 40,000 downloads page is https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/.
 
-Do not infer points from model count, box contents, or a previous edition. A missing value must remain missing; it must never be silently converted to zero.
+Each game system must define its own primary points/cost source and optional secondary/cross-check sources. Source authority is per system and per data domain (unit identity/rules versus points).
+
+Every imported cost must retain source name, URL, source revision/version, and source update timestamp when available. Every source check should retain a revision and content fingerprint so a new publication can be detected even when the source does not expose a reliable version string.
+
+Do not infer points from model count, box contents, a secondary mirror, or a previous edition. A missing value must remain missing; it must never be silently converted to zero.
+
+A detected source change is only a trigger to fetch and parse a candidate update. It must not automatically publish new costs. The update pipeline is:
+1. Check enabled sources on a scheduled cadence.
+2. Detect a changed published revision, updated timestamp, or content fingerprint.
+3. Fetch the source and parse a candidate snapshot.
+4. Validate unit matching, cost values, model-size tiers, roster-copy tiers, and source attribution.
+5. Compare candidate costs against the current published version and produce a change report.
+6. Publish the new cost version only after validation; retain prior versions for historical army lists.
+7. If parsing or validation is incomplete, keep the existing current version and flag the source update for investigation.
+
+The existing AI/PDF/image recognition pipeline may assist with difficult or non-machine-readable sources. AI output is candidate data only; deterministic validation and explicit review are required before publication.
 
 ## Proposed common cost model
 
@@ -57,6 +74,12 @@ The collection UI should display a current catalog cost only when a clear, appli
 
 An army list must resolve the cost option using that game's rules and the chosen unit configuration. Its total is a roster snapshot, not an ownership total.
 
+## Source tracking implementation
+
+- Added `lib/miniatures/cost-source-registry.ts` with source authority/format/revision metadata and a pure snapshot comparison helper.
+- Snapshot comparison detects first observation, published revision changes, content fingerprint changes, and item-count changes.
+- This is the deterministic core for future scheduled source checks. It does not fetch remote sources, publish costs, or mutate the database by itself.
+
 ## Implementation progress
 
 Completed on `feature/miniature-points-foundation`:
@@ -76,14 +99,16 @@ Not yet done:
 ## Implementation sequence
 
 1. Review and apply the normalized cost-options schema.
-2. Obtain/export the current interactive Munitorum Field Manual data and confirm its actual data shape. The official page was updated on 9 December 2026; older indexed PDF copies must not be mistaken for the current points source.
-3. Build the source-format parser and an import preview/report. Match source unit names to canonical `mini_units` records with explicit review for unmatched or ambiguous records.
-4. Import current official 40K costs, including model-count tiers and any duplicate-unit/army-selection cost tiers present in the source.
-5. Add a cost resolver for army-list configuration; do not flatten model-size or army-instance tiers into `base_points`.
-6. Update existing owned records / legacy fields safely; do not overwrite user-entered custom costs or treat collection model count as an army configuration.
-7. Add system-specific cost adapters as each roster builder is implemented.
+2. Define the official MFM as the 40K points authority; treat Wahapedia as unit/rules context and BSData as an optional secondary machine-readable mirror only.
+3. Obtain/export the current interactive MFM data and confirm its actual data shape and revision. Older indexed PDF/mirror copies must not be mistaken for current points.
+4. Build source adapters and an import preview/change report. Match source unit names to canonical `mini_units` records with explicit review for unmatched or ambiguous records.
+5. Add scheduled source checks using revision/content fingerprints. A detected change creates a candidate import; it does not auto-publish.
+6. Import current official 40K costs, including model-count tiers and any duplicate-unit/army-selection cost tiers present in the source.
+7. Add a cost resolver for army-list configuration; do not flatten model-size or army-instance tiers into `base_points`.
+8. Update existing owned records / legacy fields safely; do not overwrite user-entered custom costs or treat collection model count as an army configuration.
+9. Add system-specific source/cost adapters as each roster builder is implemented.
 
-The official interactive source is https://mfm.warhammer-community.com/en. The official downloads page is https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/. The current official update notice is dated 9 December 2026. The interactive page is not currently readable through the available page-fetch route, so the exact export format remains unverified. An older PDF remains discoverable in search indexes, so its version/date must be checked before use. The importer must not be written against an assumed page/API shape; first capture a real current export and add a fixture from it.
+The official interactive source is https://mfm.warhammer-community.com/en. The official downloads page is https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/. The official update notice is dated 9 December 2026. The interactive page's exact export format remains unverified in this environment. A third-party structured mirror has been identified at https://github.com/BSData/wh40k-11e-mfm, but its revision/currentness must be checked against the official MFM before use. The importer must not be written against an assumed page/API shape; first capture a real current export and add a fixture from it.
 
 ## Acceptance checks
 
