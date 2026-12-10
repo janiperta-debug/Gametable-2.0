@@ -820,7 +820,7 @@ export function DiscoverGames() {
                     src={(game as MiniatureSearchResult).imageUrl || (game as MiniatureSearchResult).imageSourceUrl
                       ? `/api/miniatures/image?url=${encodeURIComponent((game as MiniatureSearchResult).imageUrl || (game as MiniatureSearchResult).imageSourceUrl || "")}`
                       : null}
-                    logoSrc={`/images/miniature-logos/${(game as MiniatureSearchResult).systemCode}.svg`}
+                    logoSrc={`/images/miniature-logos/${(game as MiniatureSearchResult).systemCode}.png`}
                     fallback={CATEGORY_FALLBACK_IMAGES.miniature}
                     alt={game.name}
                     className="h-full w-full"
