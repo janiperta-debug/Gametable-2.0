@@ -57,14 +57,32 @@ The collection UI should display a current catalog cost only when a clear, appli
 
 An army list must resolve the cost option using that game's rules and the chosen unit configuration. Its total is a roster snapshot, not an ownership total.
 
+## Implementation progress
+
+Completed on `feature/miniature-points-foundation`:
+- Added `mini_unit_cost_options`, with edition, cost type, unit/model-size bounds, stable option identity, selection rules and source/version attribution.
+- Added shared TypeScript cost types.
+- Added exact normalized faction + unit matching for source rows. It deliberately does not fuzzy-match; unmatched and ambiguous rows are returned for review.
+- Added conversion from a matched source row into a source-attributed cost option.
+- Changed the miniature collection card mapper so a legacy `0` is treated as unavailable, not as a real `0 pts` cost.
+- Added focused tests for matching, ambiguous/unmatched rows, source attribution and model-count tiers.
+
+Not yet done:
+- The migration has not been applied to Supabase.
+- The official December 2026 points have not been imported.
+- The app test suite has not been run in this environment.
+
 ## Implementation sequence
 
-1. Add and test the normalized cost-options schema and types.
-2. Build an importer/normalizer for the official 40K Munitorum Field Manual. Match source unit names to canonical `mini_units` records with an explicit review report for unmatched or ambiguous records.
-3. Import current official 40K costs, including model-count tiers and duplicate-unit cost tiers.
-4. Update the collection read model so missing costs are never rendered as zero.
-5. Update existing owned records / legacy fields safely; do not overwrite user-entered custom costs or treat collection model count as an army configuration.
-6. Add system-specific cost adapters as each roster builder is implemented.
+1. Review and apply the normalized cost-options schema.
+2. Obtain/export the current interactive Munitorum Field Manual data and confirm its actual data shape. The official page was updated on 9 December 2026; older indexed PDF copies must not be mistaken for the current points source.
+3. Build the source-format parser and an import preview/report. Match source unit names to canonical `mini_units` records with explicit review for unmatched or ambiguous records.
+4. Import current official 40K costs, including model-count tiers and any duplicate-unit/army-selection cost tiers present in the source.
+5. Add a cost resolver for army-list configuration; do not flatten model-size or army-instance tiers into `base_points`.
+6. Update existing owned records / legacy fields safely; do not overwrite user-entered custom costs or treat collection model count as an army configuration.
+7. Add system-specific cost adapters as each roster builder is implemented.
+
+The official interactive source is https://mfm.warhammer-community.com/en. The official downloads page is https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/. The current official update notice is dated 9 December 2026. An older PDF remains discoverable in search indexes, so its version/date must be checked before use.
 
 ## Acceptance checks
 
