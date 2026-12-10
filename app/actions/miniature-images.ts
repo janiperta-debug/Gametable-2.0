@@ -25,6 +25,9 @@ const IMAGE_HOSTS = new Set([
   "hoodedgoblin.com",
   "wog.ch",
   "cdn11.bigcommerce.com",
+  "img.imago.cz",
+  "www.jadlamracingmodels.com",
+  "www.radartoys.com",
 ])
 const SOURCE_HOSTS = new Set([
   "www.warhammer-community.com",
@@ -36,6 +39,9 @@ const SOURCE_HOSTS = new Set([
   "hoodedgoblin.com",
   "wog.ch",
   "wonderlandmodels.com",
+  "imago.cz",
+  "jadlamracingmodels.com",
+  "radartoys.com",
 ])
 
 function safeUrl(value: string, hosts: Set<string>) {
