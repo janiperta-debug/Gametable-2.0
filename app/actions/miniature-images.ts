@@ -28,6 +28,10 @@ const IMAGE_HOSTS = new Set([
   "img.imago.cz",
   "www.jadlamracingmodels.com",
   "www.radartoys.com",
+  "toysnowman.com",
+  "curiousminds.co.uk",
+  "totalcards.net",
+  "www.moxboardinghouse.com",
 ])
 const SOURCE_HOSTS = new Set([
   "www.warhammer-community.com",
@@ -42,6 +46,10 @@ const SOURCE_HOSTS = new Set([
   "imago.cz",
   "jadlamracingmodels.com",
   "radartoys.com",
+  "toysnowman.com",
+  "curiousminds.co.uk",
+  "totalcards.net",
+  "moxboardinghouse.com",
 ])
 
 function safeUrl(value: string, hosts: Set<string>) {
