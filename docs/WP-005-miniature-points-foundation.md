@@ -64,6 +64,7 @@ Completed on `feature/miniature-points-foundation`:
 - Added shared TypeScript cost types.
 - Added exact normalized faction + unit matching for source rows. It deliberately does not fuzzy-match; unmatched and ambiguous rows are returned for review.
 - Added conversion from a matched source row into a source-attributed cost option.
+- Added a pure cost resolver for edition, cost type, inclusive model-count ranges and optional army-copy-count tiers. Overlapping matches are reported as ambiguous; missing context never falls back to a guessed value.
 - Changed the miniature collection card mapper so a legacy `0` is treated as unavailable, not as a real `0 pts` cost.
 - Added focused tests for matching, ambiguous/unmatched rows, source attribution and model-count tiers.
 
@@ -82,7 +83,7 @@ Not yet done:
 6. Update existing owned records / legacy fields safely; do not overwrite user-entered custom costs or treat collection model count as an army configuration.
 7. Add system-specific cost adapters as each roster builder is implemented.
 
-The official interactive source is https://mfm.warhammer-community.com/en. The official downloads page is https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/. The current official update notice is dated 9 December 2026. An older PDF remains discoverable in search indexes, so its version/date must be checked before use.
+The official interactive source is https://mfm.warhammer-community.com/en. The official downloads page is https://www.warhammer-community.com/en-gb/downloads/warhammer-40000/. The current official update notice is dated 9 December 2026. The interactive page is not currently readable through the available page-fetch route, so the exact export format remains unverified. An older PDF remains discoverable in search indexes, so its version/date must be checked before use. The importer must not be written against an assumed page/API shape; first capture a real current export and add a fixture from it.
 
 ## Acceptance checks
 
