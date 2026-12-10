@@ -20,12 +20,22 @@ export type MiniatureImageRecord = {
 const IMAGE_HOSTS = new Set([
   "assets.warhammer-community.com",
   "cdn.svc.asmodee.net",
+  "hobbygames.ru",
+  "gamezone.no",
+  "hoodedgoblin.com",
+  "wog.ch",
+  "cdn11.bigcommerce.com",
 ])
 const SOURCE_HOSTS = new Set([
   "www.warhammer-community.com",
   "warhammer-community.com",
   "www.atomicmassgames.com",
   "atomicmassgames.com",
+  "hobbygames.ru",
+  "gamezone.no",
+  "hoodedgoblin.com",
+  "wog.ch",
+  "wonderlandmodels.com",
 ])
 
 function safeUrl(value: string, hosts: Set<string>) {
