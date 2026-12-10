@@ -1,7 +1,8 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type SyntheticEvent } from "react"
 import {
+  ArchiveFrame,
   ArchiveCard,
   ArchiveCardContent,
   ArchiveCardHeader,
