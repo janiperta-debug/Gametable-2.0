@@ -13,34 +13,6 @@ export interface MfmYamlCostRow extends MiniatureCostSourceRow {
   sourceRowKey: string
 }
 
-interface MfmYamlCost {
-  models: number
-  points: number
-  desc?: string
-  addon?: true
-}
-
-interface MfmYamlPricingTier {
-  range: string
-  label: string
-  costs: MfmYamlCost[]
-}
-
-interface MfmYamlUnit {
-  name: string
-  groupTitle?: string
-  pricing: MfmYamlPricingTier[]
-  wargear?: Array<{ item: string; points: number }>
-}
-
-interface MfmYamlFaction {
-  name: string
-  slug: string
-  version: string
-  firstSeen: string
-  units: MfmYamlUnit[]
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
@@ -54,10 +26,13 @@ function requiredString(record: Record<string, unknown>, key: string): string {
 }
 
 function parseArmyCopyRange(range: string): { min: number; max: number | null } {
-  const match = range.match(/^\\[(\\d+),(\\d*)([\\])])$/)
+  const match = range.match(/^\\[(\\d+),(\\d*)(\\]|\\))$/)
   if (!match) throw new Error(`Unsupported MFM pricing range: ${range}`)
   const min = Number(match[1])
   const max = match[2] === "" ? null : Number(match[2])
+  if ((max === null && match[3] !== ")") || (max !== null && match[3] !== "]")) {
+    throw new Error(`Invalid MFM pricing range: ${range}`)
+  }
   if (!Number.isSafeInteger(min) || min < 1 || (max !== null && (!Number.isSafeInteger(max) || max < min))) {
     throw new Error(`Invalid MFM pricing range: ${range}`)
   }
