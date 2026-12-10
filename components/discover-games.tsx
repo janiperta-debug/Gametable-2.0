@@ -874,7 +874,7 @@ export function DiscoverGames() {
     </div>
   </ArchiveFrame>
 )
-)}
+}
         </div>
       )}
     </div>
