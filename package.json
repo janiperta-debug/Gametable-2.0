@@ -9,7 +9,8 @@
     "lint": "next lint",
     "start": "next start",
     "verify:manor": "tsx scripts/verify-manor-progression.ts",
-    "verify:collection-import-matching": "tsx scripts/verify-collection-import-matching.ts"
+    "verify:collection-import-matching": "tsx scripts/verify-collection-import-matching.ts",
+    "preview:wh40k-mfm-v1.6": "tsx scripts/miniatures/preview-wh40k-mfm-v1.6.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
