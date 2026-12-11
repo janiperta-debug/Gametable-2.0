@@ -2,6 +2,10 @@
 -- The existing wh40k-10e system and its 1,710 units remain untouched.
 -- Factions are seeded now so the reviewed 11e source import can populate units
 -- without ever attaching 11e points to 10e catalogue identities.
+--
+-- Use NOT EXISTS rather than assuming a particular unique constraint on
+-- mini_factions. This migration must be safe on schemas where the faction
+-- identity constraint differs.
 
 insert into public.mini_systems (id, name, code, edition)
 values ('wh40k-11e', 'Warhammer 40,000', 'wh40k', '11th Edition')
@@ -11,7 +15,8 @@ on conflict (id) do update set
   edition = excluded.edition;
 
 insert into public.mini_factions (system_id, name, subfaction)
-values
+select seed.system_id, seed.name, seed.subfaction
+from (values
   ('wh40k-11e', 'Adepta Sororitas', null),
   ('wh40k-11e', 'Adeptus Custodes', null),
   ('wh40k-11e', 'Adeptus Mechanicus', null),
@@ -42,4 +47,11 @@ values
   ('wh40k-11e', 'Titan Legions', null),
   ('wh40k-11e', 'Tyranids', null),
   ('wh40k-11e', 'World Eaters', null)
-on conflict (system_id, name, subfaction) do nothing;
+) as seed(system_id, name, subfaction)
+where not exists (
+  select 1
+  from public.mini_factions existing
+  where existing.system_id = seed.system_id
+    and existing.name = seed.name
+    and existing.subfaction is not distinct from seed.subfaction
+);
