@@ -68,4 +68,4 @@ const report = {
   importantLimit: "Cost matches here are only against MFM-derived candidate identities. They do not prove reconciliation to BSData or the live GameTable catalogue.",
 }
 
-process.stdout.write(`${JSON.stringify(report, null, 2)}\\n`)
+process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
