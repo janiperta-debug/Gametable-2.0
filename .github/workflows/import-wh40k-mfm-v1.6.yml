@@ -1,0 +1,30 @@
+name: Import WH40K MFM v1.6 catalogue
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/miniatures/import-wh40k-mfm-v1.6.ts"
+      - "data/miniatures/wh40k/mfm/v1.6/**"
+      - "lib/miniatures/mfm-*.ts"
+      - "supabase/migrations/*mini*"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Import pinned MFM catalogue and points
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: pnpm tsx scripts/miniatures/import-wh40k-mfm-v1.6.ts
