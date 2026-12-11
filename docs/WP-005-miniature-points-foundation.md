@@ -87,6 +87,8 @@ An army list must resolve the cost option using that game's rules and the chosen
 - The inspected scraper repository's published `DATA-CHANGELOG.md` lists MFM v1.6 as its latest structured dataset (14 October 2026), while the official site announced MFM v1.7 on 9 December 2026. We have chosen v1.6 as a deliberate interim source baseline, clearly labelled as such.
 - Added `lib/miniatures/mfm-catalog.ts` to create a separate 11th Edition catalogue candidate from faction YAML. It derives only fields actually supplied by MFM: faction identity, unit names, Legends status, leader/support links, detachments, detachment points, objectives, unique tags and enhancements. Datasheet, unit type and keywords remain null/unknown rather than being inferred.
 - Added `lib/miniatures/mfm-catalog-preview.ts` to aggregate a read-only candidate across faction snapshots, count factions/units/detachments/enhancements, enforce a single source version/date and block publication when source and target editions differ. Duplicate faction slugs and duplicate unit identities fail validation.
+- Added `yaml` 2.9.1 as a direct, lockfile-pinned dependency and `lib/miniatures/mfm-yaml-decode.ts` to decode YAML documents with syntax/duplicate-key checks.
+- Added `lib/miniatures/mfm-source-import.ts` to require the complete 30-faction v1.6 file set, validate each filename against the embedded faction slug, decode the files, and produce combined edition-gated catalogue and cost previews. It does not write to Supabase.
 - **Edition compatibility gate:** the available GameTable catalogue is explicitly `wh40k-10e` / 10th Edition, while the selected source repository is named `wh40k-11e-mfm`. Do not attach these MFM costs to the 10th Edition catalogue. The new candidate builder targets an explicit 11th Edition staging catalogue and never writes to the existing 10th Edition rows.
 
 ## Implementation progress
@@ -100,6 +102,7 @@ Completed on `feature/miniature-points-foundation`:
 - Changed the miniature collection card mapper so a legacy `0` is treated as unavailable, not as a real `0 pts` cost.
 - Added focused tests for matching, ambiguous/unmatched rows, source attribution and model-count tiers.
 - Added a source-backed MFM catalogue candidate mapper and edition-gated preview for faction/unit identities, detachments and enhancements. It intentionally leaves datasheet enrichment fields unknown.
+- Added the YAML decoder and a complete 30-faction source import coordinator. The source inventory is documented in `docs/WH40K-11E-MFM-V1.6-INVENTORY.md`: 1,797 faction-scoped unit entries, 3,058 model-size pricing options, 334 detachments and 977 enhancements. These are source-entry counts, not deduplicated legal datasheets.
 
 Not yet done:
 - The migration has not been applied to Supabase.
@@ -111,7 +114,7 @@ Not yet done:
 1. Review and apply the normalized cost-options schema.
 2. Define the official MFM as the 40K points authority; treat Wahapedia as unit/rules context and BSData as an optional secondary machine-readable mirror only.
 3. Pin the structured MFM v1.6 snapshot at upstream commit `6eed7b100ae508c1faa76a42bf7b55ecabb59107` and record the source fingerprint. The inspected v1.6 faction YAML and its embedded rules notes confirm model-size and repeated-unit tier semantics.
-4. Decode the pinned v1.6 faction YAML and build a separate 11th Edition catalogue candidate with `mfm-catalog.ts` / `mfm-catalog-preview.ts`. The candidate includes only source-provided unit identity, Legends, leader/support, detachment and enhancement data; enrich datasheets and unit classifications from a separate 11th Edition catalogue/rules source. Do not map costs into the existing 10th Edition catalogue. Match names exactly with explicit review for unmatched or ambiguous records. Keep the importer version-aware so a later structured snapshot can be added as a new candidate.
+4. Use `mfm-yaml-decode.ts` and `mfm-source-import.ts` to decode the complete pinned v1.6 faction set and build separate 11th Edition catalogue/cost candidates. The current source inventory is in `docs/WH40K-11E-MFM-V1.6-INVENTORY.md`. The candidate includes only source-provided unit identity, Legends, leader/support, detachment and enhancement data; enrich datasheets and unit classifications from the separate 11th Edition BSData catalogue/rules source. Do not map costs into the existing 10th Edition catalogue. Match names exactly with explicit review for unmatched or ambiguous records. Keep the importer version-aware so a later structured snapshot can be added as a new candidate.
 5. Add scheduled source checks using revision/content fingerprints. A detected change creates a candidate import; it does not auto-publish.
 6. Import current official 40K costs, including model-count tiers and any duplicate-unit/army-selection cost tiers present in the source.
 7. Add a cost resolver for army-list configuration; do not flatten model-size or army-instance tiers into `base_points`.
