@@ -84,15 +84,24 @@ export function parseMfmYamlFaction(input: unknown): {
         throw new Error(`MFM pricing tier has no cost options: ${unitName} / ${label}`)
       }
 
+      let previousModelCount = 0
       for (const [costIndex, rawCost] of rawTier.costs.entries()) {
         if (!isRecord(rawCost)) throw new Error(`Invalid cost option for ${unitName}`)
         assertNonNegativeInteger(rawCost.models, `${unitName}.models`)
         assertNonNegativeInteger(rawCost.points, `${unitName}.points`)
+        if (rawCost.models <= previousModelCount) {
+          throw new Error(`MFM model-count options must be strictly increasing: ${unitName} / ${label}`)
+        }
+        // MFM rules require paying the next listed size tier for any starting
+        // strength between the previous and current listed model counts.
+        const modelCountMin = previousModelCount === 0 ? rawCost.models : previousModelCount + 1
+        const modelCountMax = rawCost.models
+        previousModelCount = rawCost.models
         const desc = typeof rawCost.desc === "string" ? rawCost.desc : undefined
         const addon = rawCost.addon === true
         const optionKey = [
           "unit",
-          unitIndex,
+          unitName,
           "tier",
           range,
           "models",
@@ -109,8 +118,8 @@ export function parseMfmYamlFaction(input: unknown): {
           costType: "points",
           costValue: rawCost.points,
           costUnit: "pts",
-          modelCountMin: rawCost.models,
-          modelCountMax: rawCost.models,
+          modelCountMin,
+          modelCountMax,
           selectionRules: {
             armyUnitCountMin: copies.min,
             armyUnitCountMax: copies.max,
