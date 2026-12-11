@@ -75,7 +75,17 @@ export function buildMfm11eSourceImportPreview(
     ].join("; "))
   }
 
-  const snapshots = files.map((file) => decodeMfmYamlSnapshot(file.content))
+  const snapshots = files.map((file, index) => {
+    const snapshot = decodeMfmYamlSnapshot(file.content)
+    if (typeof snapshot !== "object" || snapshot === null || Array.isArray(snapshot)) {
+      throw new Error(`Invalid faction snapshot for ${fileSlugs[index]}`)
+    }
+    const slug = (snapshot as Record<string, unknown>).slug
+    if (slug !== fileSlugs[index]) {
+      throw new Error(`MFM faction filename/slug mismatch: ${fileSlugs[index]} / ${String(slug)}`)
+    }
+    return snapshot
+  })
   const catalog = buildMfmCatalogImportPreview({
     sourceEdition: "11th Edition",
     targetEdition: catalogEdition,
