@@ -35,6 +35,7 @@ export interface MfmCatalogDetachmentCandidate {
 export interface MfmCatalogFactionCandidate {
   slug: string
   name: string
+  parentFactionName: string | null
   edition: string
   sourceVersion: string
   sourceUpdatedAt: string
@@ -156,6 +157,7 @@ export function buildMfmCatalogCandidate(
   return {
     slug: factionSlug,
     name: factionName,
+    parentFactionName: typeof snapshot.parent === "string" && snapshot.parent.trim() ? snapshot.parent.trim() : null,
     edition,
     sourceVersion,
     sourceUpdatedAt,
