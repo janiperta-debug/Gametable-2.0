@@ -23,6 +23,8 @@ describe("buildMfmImportPreview", () => {
       catalogEdition: "10th Edition",
       sourceName: "Community MFM scraper",
       sourceUrl: "https://github.com/richardsolomou/wh40k-11e-mfm",
+      sourceVersion: "1.6",
+      sourceUpdatedAt: "2026-10-14",
       factionSnapshots: [sourceFaction],
       catalogUnits: [{
         id: "unit-1",
