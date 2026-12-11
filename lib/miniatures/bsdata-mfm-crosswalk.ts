@@ -1,6 +1,13 @@
 import { normalizeMiniatureSourceName } from "./cost-import"
 
-export interface BsdataUnitCandidate {\n  sourceCatalogueId: string | null\n  sourceEntryId: string\n  factionName: string\n  entryName: string\n}\n\nexport interface MfmUnitIdentity {
+export interface BsdataUnitCandidate {
+  sourceCatalogueId: string | null
+  sourceEntryId: string
+  factionName: string
+  entryName: string
+}
+
+export interface MfmUnitIdentity {
   factionSlug: string
   factionName: string
   name: string
