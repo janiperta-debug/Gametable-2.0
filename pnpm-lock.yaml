@@ -2724,6 +2724,8 @@ snapshots:
       '@zxing/text-encoding': 0.9.0
 
   '@zxing/text-encoding@0.9.0': {}
+  '@zxing/text-encoding@^0.9.0': {}
+  '@zxing/text-encoding@~0.9.0': {}
 
 
 
