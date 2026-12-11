@@ -9,7 +9,8 @@
     "lint": "next lint",
     "start": "next start",
     "verify:manor": "tsx scripts/verify-manor-progression.ts",
-    "verify:collection-import-matching": "tsx scripts/verify-collection-import-matching.ts"
+    "verify:collection-import-matching": "tsx scripts/verify-collection-import-matching.ts",
+    "preview:wh40k-mfm-v1.6": "tsx scripts/miniatures/preview-wh40k-mfm-v1.6.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
@@ -66,6 +67,7 @@
     "tailwindcss-animate": "^1.0.7",
     "vaul": "latest",
     "zod": "^3.24.1",
+    "yaml": "^2.9.1",
     "@zxing/browser": "^0.1.5",
     "@zxing/library": "^0.21.3",
     "@zxing/text-encoding": "0.9.0",

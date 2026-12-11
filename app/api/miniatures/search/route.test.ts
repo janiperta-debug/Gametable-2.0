@@ -57,3 +57,54 @@ test("preserves duplicate names as distinct catalog records", () => {
   assert.equal(first?.name, second?.name)
   assert.notEqual(first?.catalogId, second?.catalogId)
 })
+
+
+test("maps current versioned points options without treating legacy zero as a price", () => {
+  const result = mapMiniatureCatalogUnit({
+    id: "catalog-row-points",
+    name: "Necron Warriors",
+    base_points: 0,
+    cost_options: [
+      {
+        edition: "11th Edition",
+        cost_type: "points",
+        cost_value: 80,
+        option_key: "models-10",
+        model_count_min: 10,
+        model_count_max: 10,
+        source_version: "1.7",
+        is_current: true,
+      },
+      {
+        edition: "11th Edition",
+        cost_type: "points",
+        cost_value: 190,
+        option_key: "models-20",
+        model_count_min: 11,
+        model_count_max: 20,
+        source_version: "1.7",
+        is_current: true,
+      },
+      {
+        edition: "11th Edition",
+        cost_type: "points",
+        cost_value: 0,
+        option_key: "stale",
+        model_count_min: 1,
+        model_count_max: 1,
+        source_version: "1.6",
+        is_current: false,
+      },
+    ],
+    faction: {
+      id: "necrons",
+      name: "Necrons",
+      system: { id: "wh40k-11e", code: "wh40k", name: "Warhammer 40,000", edition: "11th Edition" },
+    },
+  })
+
+  assert.equal(result?.basePoints, undefined)
+  assert.equal(result?.pointsLabel, "80–190 pts")
+  assert.equal(result?.costOptions?.length, 2)
+  assert.equal(result?.costOptions?.[0].sourceVersion, "1.7")
+})

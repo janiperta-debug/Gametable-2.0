@@ -80,7 +80,7 @@ export function buildMiniatureCardsFromEntries(entries: CollectionEntry[]): Coll
         title: entry.displayName || 'Unknown miniature',
         image: entry.image || '/placeholder.svg',
         modelCount: typeof entry.metadata.model_count === 'number' ? entry.metadata.model_count : null,
-        pointsTotal: typeof entry.metadata.points_total === 'number' ? entry.metadata.points_total : null,
+        pointsTotal: typeof entry.metadata.points_total === 'number' && entry.metadata.points_total > 0 ? entry.metadata.points_total : null,
         paintStatus: typeof entry.metadata.paint_status === 'string' ? entry.metadata.paint_status : null,
         unitType: typeof entry.metadata.unit_type === 'string' ? entry.metadata.unit_type : null,
         faction: typeof entry.metadata.faction === 'string' ? entry.metadata.faction : null,

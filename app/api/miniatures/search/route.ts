@@ -113,17 +113,45 @@ async function searchCatalog(
   }
 
   const seenIds = new Set<string>()
-  return [...(nameMatches || []), ...(keywordMatches || [])]
+  const matchedUnits = [...(nameMatches || []), ...(keywordMatches || [])]
     .filter((unit: any) => {
       if (seenIds.has(unit.id)) return false
       seenIds.add(unit.id)
       return true
     })
     .slice(0, 20)
-    .flatMap((unit: any) => {
-      const result = mapMiniatureCatalogUnit(unit)
-      return result ? [result] : []
+
+  const unitIds = matchedUnits.map((unit: any) => unit.id)
+  const costOptionsByUnit = new Map<string, Record<string, unknown>[]>()
+  if (unitIds.length > 0) {
+    const { data: costOptions, error: costOptionsError } = await supabase
+      .from("mini_unit_cost_options")
+      .select("unit_id, edition, cost_type, cost_value, option_key, model_count_min, model_count_max, source_version, is_current")
+      .in("unit_id", unitIds)
+      .eq("cost_type", "points")
+      .eq("is_current", true)
+      .contains("selection_rules", { costCategory: "unit" })
+
+    if (costOptionsError) {
+      // The cost table is introduced by the matching migration. Keep catalogue
+      // search usable during staged rollout, but never invent a fallback cost.
+      console.error("Miniature cost options lookup unavailable:", costOptionsError.message)
+    } else {
+      for (const option of costOptions ?? []) {
+        const bucket = costOptionsByUnit.get(option.unit_id) ?? []
+        bucket.push(option as unknown as Record<string, unknown>)
+        costOptionsByUnit.set(option.unit_id, bucket)
+      }
+    }
+  }
+
+  return matchedUnits.flatMap((unit: any) => {
+    const result = mapMiniatureCatalogUnit({
+      ...unit,
+      cost_options: costOptionsByUnit.get(unit.id) ?? [],
     })
+    return result ? [result] : []
+  })
 }
 
 export async function GET(request: Request) {
