@@ -11,6 +11,10 @@ const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 if (!supabaseUrl || !serviceRoleKey) {
   throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY GitHub Actions secrets")
 }
+const expectedProjectRef = "vbjyuilimxmnwcswlxvu"
+if (!supabaseUrl.includes(`${expectedProjectRef}.supabase.co`)) {
+  throw new Error(`Refusing import: SUPABASE_URL is not the expected GameTable project (${expectedProjectRef})`)
+}
 const supabase = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 })
