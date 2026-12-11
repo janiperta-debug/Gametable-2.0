@@ -858,9 +858,9 @@ export default function AddGamePage() {
                                 {(selectedGame as MiniatureSearchResult).systemName}
                               </Badge>
                             )}
-                            {selectedCategory === "miniature" && (selectedGame as MiniatureSearchResult).basePoints && (
+                            {selectedCategory === "miniature" && ((selectedGame as MiniatureSearchResult).pointsLabel || (selectedGame as MiniatureSearchResult).basePoints != null) && (
                               <Badge variant="outline" className="text-xs border-accent-gold/30">
-                                {(selectedGame as MiniatureSearchResult).basePoints} pts
+                                {(selectedGame as MiniatureSearchResult).pointsLabel || `${(selectedGame as MiniatureSearchResult).basePoints} pts`}
                               </Badge>
                             )}
                             {selectedCategory === "miniature" && (selectedGame as MiniatureSearchResult).modelCountMin && (
