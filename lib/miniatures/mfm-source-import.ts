@@ -45,6 +45,8 @@ export interface MfmFactionYamlFile {
 
 export interface Mfm11eSourceImportPreview {
   sourceCommit: string
+  sourceVersion: string
+  sourceUpdatedAt: string
   factionSlugs: string[]
   catalog: MfmCatalogImportPreview
   costs: MfmImportPreview
@@ -59,8 +61,13 @@ export function buildMfm11eSourceImportPreview(
   files: MfmFactionYamlFile[],
   catalogEdition: string,
   sourceCommit: string,
+  sourceVersion: string,
+  sourceUpdatedAt: string,
 ): Mfm11eSourceImportPreview {
   if (!sourceCommit.trim()) throw new Error("Pinned MFM source commit is required")
+  if (!sourceVersion.trim() || !sourceUpdatedAt.trim()) {
+    throw new Error("Pinned MFM release version and date are required")
+  }
 
   const fileSlugs = files.map((file) => file.fileName.replace(/\\.ya?ml$/i, ""))
   const expected = new Set<string>(MFM_11E_EXPECTED_FACTION_SLUGS)
@@ -106,12 +113,16 @@ export function buildMfm11eSourceImportPreview(
     catalogEdition,
     sourceName: "Community MFM scraper",
     sourceUrl: "https://github.com/richardsolomou/wh40k-11e-mfm",
+    sourceVersion,
+    sourceUpdatedAt,
     factionSnapshots: snapshots,
     catalogUnits: candidateUnits,
   })
 
   return {
     sourceCommit,
+    sourceVersion,
+    sourceUpdatedAt,
     factionSlugs: catalog.factions.map((faction) => faction.slug),
     catalog,
     costs,
