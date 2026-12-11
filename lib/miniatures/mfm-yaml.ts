@@ -92,6 +92,7 @@ export function parseMfmYamlFaction(input: unknown): {
       for (const [costIndex, rawCost] of rawTier.costs.entries()) {
         if (!isRecord(rawCost)) throw new Error(`Invalid cost option for ${unitName}`)
         assertNonNegativeInteger(rawCost.models, `${unitName}.models`)
+        if (rawCost.models < 1) throw new Error(`Invalid MFM model count for ${unitName}: expected at least 1`)
         assertNonNegativeInteger(rawCost.points, `${unitName}.points`)
         // MFM rules require paying the next listed size tier for any starting
         // strength between the previous and current listed model counts. Several
