@@ -79,13 +79,15 @@ An army list must resolve the cost option using that game's rules and the chosen
 
 - Added `lib/miniatures/cost-source-registry.ts` with source authority/format/revision metadata and a pure snapshot comparison helper.
 - Snapshot comparison detects first observation, published revision changes, content fingerprint changes, and item-count changes.
-- Inspected the structured BSData scraper output: one versioned YAML file per faction, with `version`, `firstSeen`, unit `pricing` tiers, model-count options, repeated-unit copy ranges, separate wargear costs and optional descriptions.
+- Inspected the community-maintained MFM scraper output: one versioned YAML file per faction, with `version`, `firstSeen`, detachments, enhancements, unit `pricing` tiers, model-count options, repeated-unit copy ranges, separate wargear costs, leader/support links and optional Legends flags.
 - Added `lib/miniatures/mfm-yaml.ts` to convert a decoded faction snapshot into candidate cost rows. It preserves model-count options and army-copy ranges; wargear remains a separate cost category and is never folded into the unit's base cost.
 - The adapter validates non-negative integer costs and supported interval notation, and rejects malformed or missing data rather than treating it as zero. It also converts MFM's starting-strength rule into inclusive model-count bands: the first listed size is its own lower bound, and subsequent sizes cover the models after the previous size through the listed size. Multiple named options with the same model count share a band and remain distinct.
 - Added focused tests for the Necrons v1.6 pricing shape, model-size tiers, repeated-unit tiers, separate wargear, malformed ranges and missing points.
-- The adapter accepts decoded YAML data; selecting and adding a YAML decoder to the GameTable import job remains a separate integration step. The earlier CSV adapter remains available as a format-specific fallback, but YAML is the preferred source format.
+- The YAML adapters accept decoded YAML documents; a runtime YAML decoder and remote snapshot-fetch job remain separate integration steps. This keeps parsing, validation and source transport independently replaceable. The earlier CSV adapter remains available as a format-specific fallback, but faction YAML is the richer source format.
 - The inspected scraper repository's published `DATA-CHANGELOG.md` lists MFM v1.6 as its latest structured dataset (14 October 2026), while the official site announced MFM v1.7 on 9 December 2026. We have chosen v1.6 as a deliberate interim source baseline, clearly labelled as such.
-- **Edition compatibility gate:** the available GameTable catalogue is explicitly `wh40k-10e` / 10th Edition, while the selected source repository is named `wh40k-11e-mfm`. Do not attach these MFM costs to the 10th Edition catalogue. Before publishing any 11th Edition costs, ingest or identify a matching 11th Edition unit catalogue and review the faction/unit mapping. The v1.6 source may still be parsed and compared as a candidate, but edition mismatch blocks publication.
+- Added `lib/miniatures/mfm-catalog.ts` to create a separate 11th Edition catalogue candidate from faction YAML. It derives only fields actually supplied by MFM: faction identity, unit names, Legends status, leader/support links, detachments, detachment points, objectives, unique tags and enhancements. Datasheet, unit type and keywords remain null/unknown rather than being inferred.
+- Added `lib/miniatures/mfm-catalog-preview.ts` to aggregate a read-only candidate across faction snapshots, count factions/units/detachments/enhancements, enforce a single source version/date and block publication when source and target editions differ. Duplicate faction slugs and duplicate unit identities fail validation.
+- **Edition compatibility gate:** the available GameTable catalogue is explicitly `wh40k-10e` / 10th Edition, while the selected source repository is named `wh40k-11e-mfm`. Do not attach these MFM costs to the 10th Edition catalogue. The new candidate builder targets an explicit 11th Edition staging catalogue and never writes to the existing 10th Edition rows.
 
 ## Implementation progress
 
@@ -97,6 +99,7 @@ Completed on `feature/miniature-points-foundation`:
 - Added a pure cost resolver for edition, cost type, inclusive model-count ranges and optional army-copy-count tiers. Overlapping matches are reported as ambiguous; missing context never falls back to a guessed value.
 - Changed the miniature collection card mapper so a legacy `0` is treated as unavailable, not as a real `0 pts` cost.
 - Added focused tests for matching, ambiguous/unmatched rows, source attribution and model-count tiers.
+- Added a source-backed MFM catalogue candidate mapper and edition-gated preview for faction/unit identities, detachments and enhancements. It intentionally leaves datasheet enrichment fields unknown.
 
 Not yet done:
 - The migration has not been applied to Supabase.
@@ -108,7 +111,7 @@ Not yet done:
 1. Review and apply the normalized cost-options schema.
 2. Define the official MFM as the 40K points authority; treat Wahapedia as unit/rules context and BSData as an optional secondary machine-readable mirror only.
 3. Pin the structured MFM v1.6 snapshot at upstream commit `6eed7b100ae508c1faa76a42bf7b55ecabb59107` and record the source fingerprint. The inspected v1.6 faction YAML and its embedded rules notes confirm model-size and repeated-unit tier semantics.
-4. Add a YAML decoder to the import job, then use the v1.6 source adapter and an import preview/change report. First map 11th Edition source units to a matching 11th Edition catalogue; do not map costs into the existing 10th Edition catalogue. Match names exactly with explicit review for unmatched or ambiguous records. Keep the importer version-aware so v1.7 can be added as a new snapshot when the structured source publishes it.
+4. Decode the pinned v1.6 faction YAML and build a separate 11th Edition catalogue candidate with `mfm-catalog.ts` / `mfm-catalog-preview.ts`. The candidate includes only source-provided unit identity, Legends, leader/support, detachment and enhancement data; enrich datasheets and unit classifications from a separate 11th Edition catalogue/rules source. Do not map costs into the existing 10th Edition catalogue. Match names exactly with explicit review for unmatched or ambiguous records. Keep the importer version-aware so a later structured snapshot can be added as a new candidate.
 5. Add scheduled source checks using revision/content fingerprints. A detected change creates a candidate import; it does not auto-publish.
 6. Import current official 40K costs, including model-count tiers and any duplicate-unit/army-selection cost tiers present in the source.
 7. Add a cost resolver for army-list configuration; do not flatten model-size or army-instance tiers into `base_points`.
