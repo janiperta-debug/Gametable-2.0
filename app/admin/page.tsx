@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Loader2, Shield, Mail, BarChart3, ArrowRight, ImagePlus, Coins } from "lucide-react"
+import { Loader2, Shield, Mail, BarChart3, ArrowRight, Coins } from "lucide-react"
 import { ArchiveCard, ArchiveCardContent } from "@/components/archive-frame"
 import { checkIsAdmin } from "@/app/actions/admin"
 import { useUser } from "@/hooks/useUser"
@@ -37,7 +37,6 @@ export default function AdminHomePage() {
           <Link href="/admin/announcements" className="group flex items-start gap-4 rounded-xl border border-accent-gold/40 bg-black/20 p-5 transition-colors hover:border-accent-gold hover:bg-accent-gold/10"><Mail className="mt-1 h-7 w-7 shrink-0 text-accent-gold" /><span className="flex-1"><strong className="block font-heading text-xl text-accent-gold">Kartanon kirjeenvaihto</strong><span className="mt-2 block text-sm text-muted-foreground">Tiedotteet, uutiskirjeet ja lähetyshistoria.</span></span><ArrowRight className="h-5 w-5 shrink-0 text-accent-gold" /></Link>
           <Link href="/admin/store-interest" className="group flex items-start gap-4 rounded-xl border border-accent-gold/40 bg-black/20 p-5 transition-colors hover:border-accent-gold hover:bg-accent-gold/10"><BarChart3 className="mt-1 h-7 w-7 shrink-0 text-accent-gold" /><span className="flex-1"><strong className="block font-heading text-xl text-accent-gold">Official Store – kiinnostusmittari</strong><span className="mt-2 block text-sm text-muted-foreground">Kaupan ennakkosivun kiinnostusäänestyksen tulokset.</span></span><ArrowRight className="h-5 w-5 shrink-0 text-accent-gold" /></Link>
           <Link href="/admin/miniature-points" className="group flex items-start gap-4 rounded-xl border border-accent-gold/40 bg-black/20 p-5 transition-colors hover:border-accent-gold hover:bg-accent-gold/10"><Coins className="mt-1 h-7 w-7 shrink-0 text-accent-gold" /><span className="flex-1"><strong className="block font-heading text-xl text-accent-gold">Miniatyyriarmeijoiden pisteet</strong><span className="mt-2 block text-sm text-muted-foreground">Tarkista ja julkaise Warhammer 40,000 -pisteaineistojen päivitykset.</span></span><ArrowRight className="h-5 w-5 shrink-0 text-accent-gold" /></Link>
-          <Link href="/admin/miniature-images" className="group flex items-start gap-4 rounded-xl border border-accent-gold/40 bg-black/20 p-5 transition-colors hover:border-accent-gold hover:bg-accent-gold/10"><ImagePlus className="mt-1 h-7 w-7 shrink-0 text-accent-gold" /><span className="flex-1"><strong className="block font-heading text-xl text-accent-gold">Miniatyyrien kuvarikastus</strong><span className="mt-2 block text-sm text-muted-foreground">Täydennä miniatyyrikatalogin virallisia kuvia ja seuraa kattavuutta.</span></span><ArrowRight className="h-5 w-5 shrink-0 text-accent-gold" /></Link>
         </nav>
       </ArchiveCardContent></ArchiveCard>
     </div>
