@@ -84,19 +84,22 @@ export function parseMfmYamlFaction(input: unknown): {
         throw new Error(`MFM pricing tier has no cost options: ${unitName} / ${label}`)
       }
 
-      let previousModelCount = 0
+      const modelBands = [...new Set(rawTier.costs.flatMap((cost) =>
+        isRecord(cost) && typeof cost.models === "number" && Number.isSafeInteger(cost.models) && cost.models >= 0
+          ? [cost.models]
+          : [],
+      ))].sort((a, b) => a - b)
       for (const [costIndex, rawCost] of rawTier.costs.entries()) {
         if (!isRecord(rawCost)) throw new Error(`Invalid cost option for ${unitName}`)
         assertNonNegativeInteger(rawCost.models, `${unitName}.models`)
         assertNonNegativeInteger(rawCost.points, `${unitName}.points`)
-        if (rawCost.models <= previousModelCount) {
-          throw new Error(`MFM model-count options must be strictly increasing: ${unitName} / ${label}`)
-        }
         // MFM rules require paying the next listed size tier for any starting
-        // strength between the previous and current listed model counts.
-        const modelCountMin = previousModelCount === 0 ? rawCost.models : previousModelCount + 1
+        // strength between the previous and current listed model counts. Several
+        // named/composite options may share one model count, so they share a band.
+        const bandIndex = modelBands.indexOf(rawCost.models)
+        if (bandIndex < 0) throw new Error(`Invalid MFM model-count band: ${unitName} / ${label}`)
+        const modelCountMin = bandIndex === 0 ? rawCost.models : modelBands[bandIndex - 1] + 1
         const modelCountMax = rawCost.models
-        previousModelCount = rawCost.models
         const desc = typeof rawCost.desc === "string" ? rawCost.desc : undefined
         const addon = rawCost.addon === true
         const optionKey = [
