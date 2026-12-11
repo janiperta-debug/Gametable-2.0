@@ -1,3 +1,12 @@
+export interface MiniatureCostOptionSummary {
+  edition: string
+  costValue: number
+  modelCountMin: number | null
+  modelCountMax: number | null
+  optionKey: string
+  sourceVersion: string
+}
+
 export interface MiniatureSearchResult {
   catalogId: string
   name: string
@@ -11,6 +20,8 @@ export interface MiniatureSearchResult {
   factionName?: string
   unitType?: string
   basePoints?: number
+  costOptions?: MiniatureCostOptionSummary[]
+  pointsLabel?: string
   modelCountMin?: number
   modelCountMax?: number
   imageUrl?: string
