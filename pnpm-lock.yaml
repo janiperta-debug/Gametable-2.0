@@ -1,4 +1,4 @@
-# Lockfile used by the MFM catalogue import workflow.
+# Lockfile used by the MFM catalogue import workflow (reconciled by CI).
 lockfileVersion: '9.0'
 
 settings:
