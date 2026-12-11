@@ -10,7 +10,7 @@ const root = resolve(process.cwd(), "data/miniatures/wh40k/mfm/v1.6")
 const entries = await readdir(root, { withFileTypes: true })
 const files = await Promise.all(
   entries
-    .filter((entry) => entry.isFile() && /\\.ya?ml$/i.test(entry.name) && entry.name !== "meta.yaml")
+    .filter((entry) => entry.isFile() && (entry.name.toLowerCase().endsWith(".yaml") || entry.name.toLowerCase().endsWith(".yml")) && entry.name !== "meta.yaml")
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(async (entry) => ({
       fileName: entry.name,
@@ -27,7 +27,7 @@ if (typeof metadata.version !== "string" || typeof metadata.lastUpdated !== "str
   throw new Error("MFM meta.yaml must declare version and lastUpdated")
 }
 const expected = new Set<string>(MFM_11E_EXPECTED_FACTION_SLUGS)
-const actual = new Set(files.map((file) => file.fileName.replace(/\\.ya?ml$/i, "")))
+const actual = new Set(files.map((file) => file.fileName.slice(0, file.fileName.lastIndexOf("."))))
 const missing = [...expected].filter((slug) => !actual.has(slug))
 const unexpected = [...actual].filter((slug) => !expected.has(slug))
 if (missing.length || unexpected || actual.size !== files.length) {
