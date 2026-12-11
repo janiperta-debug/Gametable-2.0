@@ -171,4 +171,4 @@ const report = {
   wargearRows: publication.costOptions.filter((row) => row.selectionRules.costCategory === "wargear").length,
   note: "This is the pinned MFM v1.6 snapshot, not the 2026-12-09 official update. Units are faction-scoped MFM identities; no unsupported BSData datasheet fields are inferred.",
 }
-process.stdout.write(${JSON.stringify(report, null, 2)}\n)
+process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
