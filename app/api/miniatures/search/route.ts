@@ -130,6 +130,7 @@ async function searchCatalog(
       .in("unit_id", unitIds)
       .eq("cost_type", "points")
       .eq("is_current", true)
+      .contains("selection_rules", { costCategory: "unit" })
 
     if (costOptionsError) {
       // The cost table is introduced by the matching migration. Keep catalogue
