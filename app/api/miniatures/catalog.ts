@@ -57,9 +57,11 @@ export function mapMiniatureCatalogUnit(unit: Record<string, any>): MiniatureSea
     }]
   })
   const distinctPointValues = [...new Set(costOptions.map((option) => option.costValue))].sort((a, b) => a - b)
-  const pointsLabel = distinctPointValues.length
-    ? `${distinctPointValues.join(" / ")} pts`
-    : undefined
+  const pointsLabel = distinctPointValues.length === 1
+    ? `${distinctPointValues[0]} pts`
+    : distinctPointValues.length > 1
+      ? `${distinctPointValues[0]}–${distinctPointValues[distinctPointValues.length - 1]} pts`
+      : undefined
   const sourceId = typeof datasheet.wahapedia_id === "string" ? datasheet.wahapedia_id : undefined
 
   return {
