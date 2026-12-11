@@ -60,6 +60,7 @@ export async function GET(request: Request) {
     .eq("unit_id", unit.id)
     .eq("cost_type", "points")
     .eq("is_current", true)
+    .contains("selection_rules", { costCategory: "unit" })
 
   if (costOptionsError) {
     console.error("Miniature detail cost options lookup unavailable:", costOptionsError.message)
