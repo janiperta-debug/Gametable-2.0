@@ -69,7 +69,7 @@ export function buildMfm11eSourceImportPreview(
     throw new Error("Pinned MFM release version and date are required")
   }
 
-  const fileSlugs = files.map((file) => file.fileName.replace(/\\.ya?ml$/i, ""))
+  const fileSlugs = files.map((file) => file.fileName.replace(/\.ya?ml$/i, ""))
   const expected = new Set<string>(MFM_11E_EXPECTED_FACTION_SLUGS)
   const supplied = new Set(fileSlugs)
   const missing = [...expected].filter((slug) => !supplied.has(slug))
