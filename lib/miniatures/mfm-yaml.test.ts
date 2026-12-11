@@ -29,6 +29,18 @@ const necronsFixture = {
       ],
     },
     {
+      name: "Triarch Praetorians",
+      pricing: [{
+        range: "[1,)",
+        label: "Your Unit Costs",
+        costs: [
+          { models: 5, points: 100, desc: "Rod configuration" },
+          { models: 5, points: 105, desc: "Blade configuration" },
+          { models: 10, points: 200 },
+        ],
+      }],
+    },
+    {
       name: "Chronomancer",
       pricing: [
         { range: "[1,1]", label: "Your 1st Unit Costs", costs: [{ models: 1, points: 70 }] },
@@ -57,9 +69,20 @@ describe("parseMfmYamlFaction", () => {
       row.selectionRules?.armyUnitCountMax,
     ])).toEqual([
       [3, 95, 1, 1],
-      [6, 220, 1, 1],
+      [4, 220, 1, 1],
       [3, 115, 2, null],
-      [6, 240, 2, null],
+      [4, 240, 2, null],
+    ])
+  })
+
+  it("uses the next listed MFM size cost for intermediate model counts and preserves alternate options", () => {
+    const result = parseMfmYamlFaction(necronsFixture)
+    const praetorians = result.rows.filter((row) => row.unitName === "Triarch Praetorians")
+
+    expect(praetorians.map((row) => [row.modelCountMin, row.modelCountMax, row.costValue, row.sourceDescription])).toEqual([
+      [5, 5, 100, "Rod configuration"],
+      [5, 5, 105, "Blade configuration"],
+      [6, 10, 200, undefined],
     ])
   })
 
