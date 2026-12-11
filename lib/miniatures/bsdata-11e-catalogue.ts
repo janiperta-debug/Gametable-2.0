@@ -2,6 +2,7 @@ export interface Bsdata11eUnitCandidate {
   sourceCatalogueId: string | null
   sourceEntryId: string
   sourceCatalogueName: string
+  factionName: string
   sourceFileName: string
   entryName: string
   entryType: string
@@ -97,6 +98,7 @@ export function parseBsdata11eCatalogueJson(
         sourceCatalogueId: catalogueId,
         sourceEntryId: entryId,
         sourceCatalogueName: catalogueName,
+        factionName: catalogueName,
         sourceFileName,
         entryName,
         entryType: entryType!,
