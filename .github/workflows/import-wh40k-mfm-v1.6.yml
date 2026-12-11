@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "scripts/miniatures/import-wh40k-mfm-v1.6.ts"
+      - "pnpm-lock.yaml"
       - "data/miniatures/wh40k/mfm/v1.6/**"
       - "lib/miniatures/mfm-*.ts"
       - "supabase/migrations/*mini*"
