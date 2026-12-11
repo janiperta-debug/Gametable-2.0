@@ -1,51 +1,54 @@
-# BSData 11th Edition catalogue format — parser decision
+# BSData 11th Edition catalogue format — implementation notes
 
-## Correction to the initial implementation
+## Correct source format
 
-The first parser draft assumed the BSData repository provided JSON catalogues. That assumption is not supported by the BSData format documentation and the parser draft has been removed. No catalogue matching results were generated from it.
+BSData's Warhammer 40,000 11th Edition repository uses JSON catalogue files, not the XML `.cat` format used by some earlier BSData editions. The repository's file listing includes faction catalogue files such as `Necrons.json`, `Imperium - Space Marines.json` and separate successor-faction JSON files.
 
-BSData catalogue-development documentation describes native catalogues as XML `.cat` files (or zipped `.catz` archives). The repository distribution can also contain `.gst` game-system files, index manifests and packaged archives. A catalogue is a structured tree, not a flat list of unit records.
+An independent importer implementation documents this edition distinction and includes a JSON parser path specifically for `BSData/wh40k-11e`:
+- https://github.com/ogdowski/bsdata-importer
+- https://github.com/ogdowski/bsdata-importer/blob/main/bsdata_importer.py
 
-Reference: https://github-wiki-see.page/m/BSData/catalogue-development/wiki/Data-structure-overview
+The initial XML-only conclusion was incorrect. The earlier XML parser draft was removed; the current GameTable implementation is a separate JSON candidate parser.
 
-## What the actual format means
+## Observed / independently documented structure
 
-A correct importer must understand at least:
-- Catalogue root metadata and catalogue ID.
-- Root and nested selection entries.
-- Selection entry groups.
-- Shared selection entries and shared selection entry groups.
-- Profiles and profile types.
-- Category links and constraints.
-- Entry links and references to shared objects.
-- Game-system profile and cost type definitions where relevant.
+The source has a `catalogue` root with a catalogue name and ID. Nested selection-entry data includes:
+- Selection entries and selection-entry groups.
+- Entry types such as `unit`, `model` and `upgrade`.
+- Profiles with `typeName`, including `Unit` profiles.
+- Category links.
+- Costs and constraints.
+- Shared entry/profile/rule references through IDs and `targetId` links.
 
-A selection entry is not automatically a unit. A catalogue contains upgrades, weapons, abilities, options and nested choices as well as unit datasheets. The importer must classify entries from their profiles and structural context, and resolve references without double-counting shared entries.
+The repository itself is community-maintained. It is not the authoritative source for current points. Warhammer Community's Munitorum Field Manual remains the points authority.
 
-## Next implementation step
+## GameTable parser
 
-Before writing an XML parser, obtain a pinned, inspectable snapshot of the actual `.cat` files and confirm:
-1. Repository commit SHA and file manifest.
-2. XML namespace/encoding and schema version.
-3. How top-level faction catalogues reference shared entries and groups.
-4. Which profile type(s) represent a unit datasheet in this edition.
-5. How faction restrictions and hidden entries are represented.
-6. How source IDs are reused or referenced across catalogues.
+`lib/miniatures/bsdata-11e-catalogue.ts` is a conservative first-pass candidate parser:
+- Parses JSON and requires a `catalogue` root.
+- Retains catalogue ID/name, source file, entry ID/type/name and source path.
+- Requires a `unit` or `model` selection entry with an explicit profile whose `typeName` is `Unit`.
+- Retains profile names, category names and hidden flag.
+- Avoids promoting nested selection entries under an already recognized candidate.
+- Does not treat weapon/ability profiles as units.
+- Does not publish or write any data.
 
-The GitHub connector could not retrieve the public BSData repository in this session (404), so no source files have been parsed. The web-visible BSData format documentation is sufficient to correct the format assumption, but not to implement a reliable parser.
+This is not yet a full BattleScribe semantic interpreter. In particular it does not yet resolve `targetId` references to shared library objects, merge catalogue duplicates, determine legal faction availability, or fully interpret constraints and roster selections. Candidate output must not be used as a final catalogue without these steps.
 
-## Current safe boundary
+## Crosswalk boundary
 
-- `bsdata-mfm-crosswalk.ts` remains a pure exact-name matching/reporting layer that accepts already extracted candidate records.
-- It does not parse source catalogues.
-- Faction aliases must be supplied explicitly and reviewed.
-- It does not merge ambiguous matches or infer faction membership.
-- No exact match counts are claimed.
+`lib/miniatures/bsdata-mfm-crosswalk.ts` is a separate exact-name matching layer. It requires an explicit reviewed catalogue-faction-to-MFM-slug map. It reports matched, unmatched, ambiguous and unmapped-faction cases. It never silently fuzzy-matches or merges uncertain entries.
 
-## Sources and authority
+## Source access and reproducibility
 
-- BSData catalogue structure: community catalogue format, suitable for unit catalogue candidates.
-- Games Workshop Munitorum Field Manual: authoritative points source.
-- MFM and BSData remain separate sources and must be versioned independently.
+The GitHub connector could not retrieve the BSData/wh40k-11e repository in this session, despite public indexed pages describing its contents. Therefore:
+- No current upstream commit SHA has been pinned here.
+- No full repository snapshot has been parsed.
+- No actual cross-source match counts are claimed.
+- The parser's test fixtures are synthetic schema examples, not copied production source files.
 
-The MFM v1.6 inventory is historical/interim only because Games Workshop announced an updated MFM on 9 December 2026. A verified structured v1.7 snapshot is still required before current points can be imported.
+Before producing a real inventory, acquire a legally accessible source snapshot, record its commit/hash and file manifest, then run the parser and validate representative entries against the original catalogue files.
+
+## MFM version
+
+The existing MFM v1.6 inventory is historical/interim. Games Workshop announced an updated Munitorum Field Manual on 9 December 2026. A verified structured v1.7 snapshot is still required before current points can be imported.
