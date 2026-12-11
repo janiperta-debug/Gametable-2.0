@@ -136,12 +136,11 @@ async function publish(upload: UploadSnapshot, preview: Awaited<ReturnType<typeo
   let insertedUnits = 0
   for (const factionCandidate of preview.catalog.factions) {
     const faction = inspected.factionByName.get(factionCandidate.name)!
-    const existing = new Set(
-      Object.entries(inspected.unitIdByIdentityKey)
-        .filter(([key]) => key.startsWith(`${factionCandidate.slug}:`))
-        .map(([key]) => key.slice(factionCandidate.slug.length + 1)),
-    )
-    const missing = factionCandidate.units.filter((unit) => !existing.has(unit.name))
+    const { data: existingRows, error: existingError } = await service
+      .from("mini_units").select("id,name").eq("faction_id", faction.id)
+    if (existingError) throw existingError
+    const existingNames = new Set((existingRows ?? []).map((unit) => unit.name))
+    const missing = factionCandidate.units.filter((unit) => !existingNames.has(unit.name))
     for (let offset = 0; offset < missing.length; offset += 100) {
       const batch = missing.slice(offset, offset + 100).map((unit) => ({
         faction_id: faction.id,
@@ -274,10 +273,10 @@ export async function POST(request: NextRequest) {
           factionScopedUnitEntries: preview.catalog.unitCount,
           existingUnits: inspected.existingUnits,
           newUnits: inspected.newUnits,
-          costOptions: preview.costs.rows.length,
-          unitPointRows: preview.costs.rows.filter((row) => row.selectionRules.costCategory === "unit").length,
-          wargearAddonRows: preview.costs.rows.filter((row) => row.selectionRules.costCategory === "wargear_addon").length,
-          wargearRows: preview.costs.rows.filter((row) => row.selectionRules.costCategory === "wargear").length,
+          costOptions: preview.costs.sourceCostRowCount,
+          unitPointRows: preview.costs.unitCostCount,
+          wargearAddonRows: preview.costs.matches.filter((match) => match.status === "matched" && match.source.selectionRules.costCategory === "wargear_addon").length,
+          wargearRows: preview.costs.wargearCostCount,
           unmatched: preview.costs.unmatchedCount,
           ambiguous: preview.costs.ambiguousCount,
         },
