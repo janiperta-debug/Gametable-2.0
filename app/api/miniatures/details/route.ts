@@ -76,7 +76,11 @@ export async function GET(request: Request) {
     sourceVersion: option.source_version,
   }))
   const distinctPointValues = [...new Set(currentPointOptions.map((option) => option.costValue))].sort((a, b) => a - b)
-  const pointsLabel = distinctPointValues.length ? `${distinctPointValues.join(" / ")} pts` : undefined
+  const pointsLabel = distinctPointValues.length === 1
+    ? `${distinctPointValues[0]} pts`
+    : distinctPointValues.length > 1
+      ? `${distinctPointValues[0]}–${distinctPointValues[distinctPointValues.length - 1]} pts`
+      : undefined
 
   const faction = Array.isArray(unit.faction) ? unit.faction[0] : unit.faction
   const system = Array.isArray(faction?.system) ? faction.system[0] : faction?.system
