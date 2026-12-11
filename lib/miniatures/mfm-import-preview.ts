@@ -10,6 +10,8 @@ export interface MfmImportPreviewInput {
   catalogEdition: string
   sourceName: string
   sourceUrl: string
+  sourceVersion: string
+  sourceUpdatedAt: string
   factionSnapshots: unknown[]
   catalogUnits: MiniatureCatalogMatchTarget[]
 }
@@ -40,13 +42,8 @@ export interface MfmImportPreview {
  */
 export function buildMfmImportPreview(input: MfmImportPreviewInput): MfmImportPreview {
   const parsed = input.factionSnapshots.map(parseMfmYamlFaction)
-  const versions = [...new Set(parsed.map((faction) => faction.sourceVersion))]
-  const dates = [...new Set(parsed.map((faction) => faction.sourceUpdatedAt))]
-  if (versions.length > 1) {
-    throw new Error(`Mixed MFM source versions in one import: ${versions.join(", ")}`)
-  }
-  if (dates.length > 1) {
-    throw new Error(`Mixed MFM snapshot dates in one import: ${dates.join(", ")}`)
+  if (!input.sourceVersion.trim() || !input.sourceUpdatedAt.trim()) {
+    throw new Error("Pinned MFM release version and date are required")
   }
 
   const rows = parsed.flatMap((faction) => faction.rows)
@@ -64,8 +61,8 @@ export function buildMfmImportPreview(input: MfmImportPreviewInput): MfmImportPr
     catalogEdition: input.catalogEdition,
     editionCompatible,
     publicationBlockedReason: editionCompatible ? null : "edition_mismatch",
-    sourceVersion: versions[0] ?? null,
-    sourceUpdatedAt: dates[0] ?? null,
+    sourceVersion: input.sourceVersion,
+    sourceUpdatedAt: input.sourceUpdatedAt,
     factionCount: parsed.length,
     sourceCostRowCount: rows.length,
     matchedCount: matches.filter((match) => match.status === "matched").length,
